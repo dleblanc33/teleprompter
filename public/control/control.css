@@ -16,7 +16,7 @@ button:hover, .btn:hover { background:#343a42; }
 button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; min-width:96px; }
 button.primary.playing { background:#c2410c; border-color:#c2410c; }
 .room input { width:7em; text-align:center; font:600 15px ui-monospace, Menlo, monospace; letter-spacing:3px; text-transform:uppercase; cursor:text; }
-main { display:grid; grid-template-columns: minmax(280px, 1fr) minmax(420px, 560px); gap:16px; padding:16px; height:calc(100vh - 54px); }
+main { display:grid; grid-template-columns: minmax(260px, 0.75fr) minmax(460px, 1.25fr); gap:16px; padding:16px; height:calc(100vh - 54px); }
 #left, #right { display:flex; flex-direction:column; gap:10px; min-height:0; }
 #right { overflow-y:auto; padding-right:4px; }
 .bar { display:flex; align-items:center; gap:10px; }
@@ -55,3 +55,9 @@ kbd { background:#2a2e34; border:1px solid var(--line); border-bottom-width:2px;
 .urls .qr { width:176px; height:176px; image-rendering:pixelated; background:#fff; border-radius:8px; margin-bottom:6px; }
 .urls .url.sel { color:var(--accent); }
 .urls .url[title] { cursor:pointer; }
+
+.menu { position:relative; }
+#menuPanel { position:absolute; right:0; top:calc(100% + 6px); width:340px; z-index:20; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:10px; box-shadow:0 8px 28px rgba(0,0,0,.5); }
+#menuPanel[hidden] { display:none; }
+.menuRow { display:flex; gap:8px; flex-wrap:wrap; }
+#updateMsg:empty { display:none; }
