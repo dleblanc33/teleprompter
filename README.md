@@ -1,4 +1,4 @@
-# Teleprompter
+# ScreenCue Prompter
 
 A web teleprompter in two parts, served by one small Node app:
 
@@ -35,7 +35,7 @@ npm run cert
 npm start
 ```
 
-`npm run cert` creates `cert.pem` and `key.pem` in a `certs` folder inside the shared data folder (`~/Library/Application Support/Teleprompter/` on a Mac, next to your saved scripts), so every copy of the app on that computer finds them. It covers your computer's LAN addresses, and prints the one-time steps to make the iPad trust the certificate (AirDrop the mkcert root certificate to the iPad, install it, then turn on full trust under Settings → General → About → Certificate Trust Settings). When a certificate is found the server also listens on HTTPS port 3443 and prints an `https://…:3443/display` address.
+`npm run cert` creates `cert.pem` and `key.pem` in a `certs` folder inside the shared data folder (`~/Library/Application Support/ScreenCue Prompter/` on a Mac, next to your saved scripts), so every copy of the app on that computer finds them. It covers your computer's LAN addresses, and prints the one-time steps to make the iPad trust the certificate (AirDrop the mkcert root certificate to the iPad, install it, then turn on full trust under Settings → General → About → Certificate Trust Settings). When a certificate is found the server also listens on HTTPS port 3443 and prints an `https://…:3443/display` address.
 
 Without HTTPS everything still works. The display falls back to a best-effort hidden-video trick to stay awake, but set **Auto-Lock to Never** on the iPad to be safe. If your computer's IP changes (new network), re-run `npm run cert`.
 
@@ -71,25 +71,25 @@ In Safari: Share → **Add to Home Screen**. The icon opens the display full scr
 
 ### Dock app (macOS)
 
-`Teleprompter.app` starts the server and opens the controller in its own Chrome window (no tabs or address bar). Quitting the app closes that Chrome window and stops the server. Build it once in the project folder with:
+`ScreenCue Prompter.app` starts the server and opens the controller in its own Chrome window (no tabs or address bar). Quitting the app closes that Chrome window and stops the server. Build it once in the project folder with:
 
 ```bash
 bash scripts/build-app.sh
 ```
 
-Then drag `Teleprompter.app` to the Dock. Keep it inside the project folder, because it finds the server next to itself. The zip package already includes a built copy. The first time, right-click it and choose Open. If the project is in Documents, macOS asks once to let the app access the Documents folder; allow it. If a server is already running (for example from `npm start`), the app reuses it and leaves it running when you quit. Clicking the Dock icon again raises the existing window instead of opening another. To find that window, macOS asks once to let Teleprompter control Google Chrome; allow it (if you decline, it brings Chrome forward instead and still never opens a duplicate; quitting then leaves the window open for you to close). The window opens filling the usable part of the screen (below the menu bar, above the Dock, not full screen) the first time, then remembers its size and position for next time; the saved bounds live in `window.json` in the data folder below. Chrome keeps this window's saved data per address, so the first launch may show a new room code; scan the QR code again. Problems are logged in `~/Library/Logs/Teleprompter.log`.
+Then drag `ScreenCue Prompter.app` to the Dock. Keep it inside the project folder, because it finds the server next to itself. The zip package already includes a built copy. The first time, right-click it and choose Open. If the project is in Documents, macOS asks once to let the app access the Documents folder; allow it. If a server is already running (for example from `npm start`), the app reuses it and leaves it running when you quit. Clicking the Dock icon again raises the existing window instead of opening another. To find that window, macOS asks once to let Teleprompter control Google Chrome; allow it (if you decline, it brings Chrome forward instead and still never opens a duplicate; quitting then leaves the window open for you to close). The window opens filling the usable part of the screen (below the menu bar, above the Dock, not full screen) the first time, then remembers its size and position for next time; the saved bounds live in `window.json` in the data folder below. Chrome keeps this window's saved data per address, so the first launch may show a new room code; scan the QR code again. Problems are logged in `~/Library/Logs/Teleprompter.log`.
 
 **Changing the icon:** replace `public/icons/app-icon-1024.png` with your own 1024×1024 PNG (leave a margin around the artwork, as macOS icons do), then run `bash scripts/build-app.sh`. The Dock may keep showing the old icon until you re-add the app or restart the Dock. `npm run icons` redraws the built-in design, and also refreshes the iPad Home Screen and web icons.
 
 ### Share it as a disk image (DMG)
 
-`bash scripts/package-dmg.sh` builds `dist/Teleprompter-<version>-mac-arm64.dmg` for Apple Silicon Macs. It holds one self-contained `Teleprompter.app` (the server, Node and libraries are inside it, so there is nothing else to install except Google Chrome) and an Applications shortcut, with the install steps drawn on the window. Whoever receives it drags the app to Applications and opens it. Because the app is not signed with an Apple Developer ID, macOS asks them to right-click it and choose Open the first time. On first launch the app explains each macOS question before it appears (control Chrome, accept network connections, microphone) and checks that Chrome is installed. Laying out the disk image window uses Finder, so macOS asks the person building it to allow that once.
+`bash scripts/package-dmg.sh` builds `dist/ScreenCue-Prompter-<version>-mac-arm64.dmg` for Apple Silicon Macs. It holds one self-contained `ScreenCue Prompter.app` (the server, Node and libraries are inside it, so there is nothing else to install except Google Chrome) and an Applications shortcut, with the install steps drawn on the window. Whoever receives it drags the app to Applications and opens it. Because the app is not signed with an Apple Developer ID, macOS asks them to right-click it and choose Open the first time. On first launch the app explains each macOS question before it appears (control Chrome, accept network connections, microphone) and checks that Chrome is installed. Laying out the disk image window uses Finder, so macOS asks the person building it to allow that once.
 
 Copies installed from a DMG or zip are not git checkouts, so "Check for updates" looks at this repository's public **Releases** page and offers a download link when a newer version is published (create a release with `gh release create vX.Y.Z dist/*.dmg`). Nothing about the user or the computer is sent.
 
 ### Saved scripts
 
-Press **Scripts ▾** above the script box. Type a name and press **Save** to keep the current script. **Save as new** keeps the original and saves a copy. The list shows each saved script with **Open** and **Delete**. A dot (•) after the script's name means it has unsaved changes. `Cmd/Ctrl+S` saves too. Saved scripts live on the computer running the server, in `~/Library/Application Support/Teleprompter/scripts` on a Mac (`%APPDATA%\Teleprompter` on Windows, `~/.teleprompter` elsewhere; set `TP_DATA_DIR` to change it). That folder is outside the project, so updating or replacing the app never touches your scripts. They are only available from the controller on that same computer. To move them to another computer, copy that folder.
+Press **Scripts ▾** above the script box. Type a name and press **Save** to keep the current script. **Save as new** keeps the original and saves a copy. The list shows each saved script with **Open** and **Delete**. A dot (•) after the script's name means it has unsaved changes. `Cmd/Ctrl+S` saves too. Saved scripts live on the computer running the server, in `~/Library/Application Support/ScreenCue Prompter/scripts` on a Mac (`%APPDATA%\Teleprompter` on Windows, `~/.teleprompter` elsewhere; set `TP_DATA_DIR` to change it). That folder is outside the project, so updating or replacing the app never touches your scripts. They are only available from the controller on that same computer. To move them to another computer, copy that folder.
 
 ### Coloring parts of the script (e.g. one color per speaker)
 

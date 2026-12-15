@@ -97,3 +97,25 @@ test('app window endpoints: guarded, count works, bounds are validated, saved an
   assert.equal((await fetch(base + '/api/app-window', { method: 'POST', body: '{}' })).status, 403);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'window.json'), 'utf8')), { x: 0, y: 39, w: 1710, h: 988 });
 });
+
+import { migrateLegacyData } from '../server/library.js';
+
+test('migrateLegacyData copies scripts, window and certs once, never overwrites, never touches the old folder', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'tp-mig-'));
+  const oldDir = path.join(base, 'Teleprompter');
+  const newDir = path.join(base, 'ScreenCue Prompter');
+  fs.mkdirSync(path.join(oldDir, 'scripts'), { recursive: true });
+  fs.writeFileSync(path.join(oldDir, 'scripts', 'a.json'), '{"x":1}');
+  fs.writeFileSync(path.join(oldDir, 'window.json'), '{"w":1}');
+  fs.writeFileSync(path.join(oldDir, 'other-app.db'), 'not ours');
+  fs.mkdirSync(newDir); // e.g. the welcome marker already created it
+  fs.writeFileSync(path.join(newDir, 'window.json'), '{"w":2}');
+  const copied = migrateLegacyData(newDir, oldDir);
+  assert.deepEqual(copied, ['scripts']);
+  assert.equal(fs.readFileSync(path.join(newDir, 'scripts', 'a.json'), 'utf8'), '{"x":1}');
+  assert.equal(fs.readFileSync(path.join(newDir, 'window.json'), 'utf8'), '{"w":2}'); // kept
+  assert.equal(fs.existsSync(path.join(newDir, 'other-app.db')), false);
+  assert.equal(fs.existsSync(path.join(oldDir, 'scripts', 'a.json')), true);
+  assert.deepEqual(migrateLegacyData(newDir, oldDir), []); // second run does nothing
+  assert.deepEqual(migrateLegacyData(newDir, path.join(base, 'missing')), []);
+});

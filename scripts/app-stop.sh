@@ -1,5 +1,5 @@
 #!/bin/bash
-# Used by Teleprompter.app when it quits: stop the server it started.
+# Used by ScreenCue Prompter.app when it quits: stop the server it started.
 PIDFILE="${TMPDIR:-/tmp}/teleprompter-app.pid"
 [ -f "$PIDFILE" ] || exit 0
 PID=$(cat "$PIDFILE")

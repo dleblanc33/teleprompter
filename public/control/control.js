@@ -222,7 +222,7 @@ fetch('/api/info').then((r) => r.json()).then((i) => { info = i; renderUrls(); r
 function renderVersion() {
   const b = info?.build;
   if (!b) return;
-  const parts = [`Teleprompter v${b.version}`];
+  const parts = [`ScreenCue Prompter v${b.version}`];
   if (b.commit) parts.push(b.commit);
   if (b.built) parts.push(`built ${b.built}`);
   $('version').textContent = parts.join(' · ');
@@ -591,7 +591,7 @@ $('checkUpdate').addEventListener('click', async () => {
     if (r.source === 'release') {
       if (r.error) return updMsg(r.error);
       if (!r.newer) return updMsg(`You have the latest version (v${r.current}).`);
-      updMsg(`Version ${r.latest} is available (you have ${r.current}). Download it, open it, and drag Teleprompter onto Applications again. Quit the app first.`);
+      updMsg(`Version ${r.latest} is available (you have ${r.current}). Download it, open it, and drag ScreenCue Prompter onto Applications again. Quit the app first.`);
       const a = $('releaseLink');
       a.href = r.url;
       a.hidden = false;
@@ -620,7 +620,7 @@ $('applyUpdate').addEventListener('click', async () => {
     if (!r.ok) return updMsg(r.error);
     if (!r.changed) return updMsg('Already up to date.');
     // Shown (in a dialog) once the page reloads, so it is not lost.
-    if (r.appRebuilt) sessionStorage.setItem('tp.notice', 'The update is installed and the Teleprompter Dock app was rebuilt. Quit the app from its Dock icon and open it again to use the new version.');
+    if (r.appRebuilt) sessionStorage.setItem('tp.notice', 'The update is installed and the ScreenCue Prompter Dock app was rebuilt. Quit the app from its Dock icon and open it again to use the new version.');
     else if (r.appError) sessionStorage.setItem('tp.notice', `The update is installed, but rebuilding the Dock app failed (${r.appError}). Run "bash scripts/build-app.sh" in the Teleprompter folder.`);
     if (r.restartNeeded && !info.supervised) {
       return updMsg('Updated. Stop the server (Ctrl-C) and start it again, then reload this page and the iPad display.');
