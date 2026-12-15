@@ -124,6 +124,7 @@ button.primary.danger:hover { background:#d9413e; }
 .leadRow input { flex:1; }
 .leadRow #voiceLeadOut { min-width:4.5em; text-align:right; }
 
+#menuBtn.hasUpdate::after { content:''; display:inline-block; width:8px; height:8px; margin-left:7px; border-radius:50%; background:var(--yellow); box-shadow:0 0 0 2px rgba(250,204,21,.25); vertical-align:middle; }
 /* ScreenCue palette: purple for actions and focus, yellow for the current position. */
 ::selection { background:#7c3aed; color:#fff; }
 :focus-visible { outline:2px solid var(--yellow); outline-offset:2px; }
