@@ -72,6 +72,7 @@ conn
     $('displays').className = 'pill ' + (n ? 'ok' : '');
     updatePreviewSize();
   })
+  .on('layout', (m) => { layoutMsg = m; applyLayout(); })
   .on('playback', (m) => {
     model = { playing: m.playing, wpm: m.wpm, pos: m.pos, t: m.t, ease: m.ease };
     prompter.setModel(model);
@@ -79,6 +80,12 @@ conn
   });
 
 // ---- preview ---------------------------------------------------------------
+// The iPad reports exactly where it broke each line; the preview reuses those breaks so the
+// two always wrap identically (fonts and engines differ slightly between devices).
+let layoutMsg = null;
+function applyLayout() {
+  prompter.setForcedBreaks(layoutMsg && layoutMsg.sig === prompter.layoutSig() ? layoutMsg.starts : null);
+}
 // The preview is never mirrored/flipped, so it is always easy to read; the iPad gets the real settings.
 const prompter = new Prompter($('preview'), clock, { ignoreFlip: true });
 prompter.setSettings(settings);
@@ -104,7 +111,7 @@ function updatePreviewSize() {
   }
   const { w, h } = displaySize;
   const availW = Math.max(200, $('right').clientWidth - 6);
-  const maxH = Math.max(240, window.innerHeight * 0.62); // keep the controls reachable under it
+  const maxH = Math.max(240, window.innerHeight - 200); // header + progress + transport stay visible under it
   const scale = Math.min(availW / w, maxH / h);
   const p = $('preview');
   p.style.width = w + 'px';
@@ -113,6 +120,7 @@ function updatePreviewSize() {
   const box = $('previewBox');
   box.style.width = Math.round(w * scale) + 'px';
   box.style.height = Math.round(h * scale) + 'px';
+  applyLayout();
 }
 new ResizeObserver(updatePreviewSize).observe($('right'));
 window.addEventListener('resize', updatePreviewSize);

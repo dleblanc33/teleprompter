@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseScript, paragraphJump, paragraphIndexAt, tokenIndexForWord, tokenizeSpeech, normalizeWord } from '../shared/script.js';
+import { parseScript, paragraphJump, paragraphIndexAt, tokenIndexForWord, tokenizeSpeech, normalizeWord, hashText } from '../shared/script.js';
 
 const SCRIPT = `Hello there, everyone. Welcome!
 
@@ -51,4 +51,10 @@ test('empty script is safe', () => {
   const p = parseScript('');
   assert.equal(p.words.length, 0);
   assert.equal(paragraphJump(p, 0, 1), 0);
+});
+
+test('hashText is stable and sensitive to changes', () => {
+  assert.equal(hashText('hello world'), hashText('hello world'));
+  assert.notEqual(hashText('hello world'), hashText('hello worle'));
+  assert.notEqual(hashText(''), hashText(' '));
 });

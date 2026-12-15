@@ -12,6 +12,8 @@ const stage = $('stage');
 let conn;
 const prompter = new Prompter(stage, { serverNow: () => conn.serverNow() });
 prompter.start();
+// Tell the controller exactly how this device wrapped the text, so its preview can match.
+prompter.onLayout = (starts, sig) => conn?.send({ type: 'layout', sig, starts });
 
 function viewport() {
   return { w: Math.round(stage.clientWidth), h: Math.round(stage.clientHeight) };
@@ -38,6 +40,7 @@ conn
     prompter.setContent(s.script);
     if (s.playback) prompter.setModel({ ...s.playback, ease: 0 }); // snap on (re)join
     prompter.setCountdown(s.countdown);
+    prompter.emitLayout(true);
   })
   .on('error', (m) => {
     if (m.error === 'bad-room') $('state').textContent = 'Enter the room code shown on the controller.';
