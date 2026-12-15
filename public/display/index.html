@@ -25,6 +25,9 @@
   }
   /* Edge to edge, including under the notch / home indicator. */
   #stage { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100dvh; background: #000; }
+  /* iPadOS draws its status bar (time, date, battery) over the page in full screen. Keep text from
+     scrolling underneath it: a black band the height of the status bar. */
+  #topMask { position: fixed; top: 0; left: 0; right: 0; height: max(env(safe-area-inset-top), 30px); background: #000; z-index: 5; pointer-events: none; }
   #start {
     position: fixed; inset: 0; z-index: 10; background: #000;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
@@ -47,6 +50,7 @@
 </head>
 <body>
 <div id="stage"></div>
+<div id="topMask"></div>
 <div id="start">
   <div id="roomRow"><label for="room">Room code</label><input id="room" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
   <button id="go" type="button">Tap to start</button>

@@ -17,7 +17,7 @@ export class Prompter {
     root.classList.add('tp-root');
     root.innerHTML =
       '<div class="tp-wrap"><div class="tp-inner"><div class="tp-text"></div></div>' +
-      '<div class="tp-marker"></div><div class="tp-count"></div></div>';
+      '<div class="tp-marker"><i></i></div><div class="tp-count"></div></div>';
     this.wrap = root.querySelector('.tp-wrap');
     this.inner = root.querySelector('.tp-inner');
     this.text = root.querySelector('.tp-text');
