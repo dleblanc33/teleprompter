@@ -51,10 +51,6 @@
     border: 1px solid #777; border-radius: 14px; padding: 14px 30px; touch-action: manipulation; cursor: pointer;
   }
   #fs.show { display: block; }
-  /* A faint line shown only while a finger is down: keep swipes below it, because a swipe down that starts
-     above it can make Safari leave full screen. */
-  #edge { position: fixed; left: 0; right: 0; top: 46px; height: 0; border-top: 2px dashed rgba(255,90,90,.55); z-index: 6; pointer-events: none; opacity: 0; transition: opacity .25s; }
-  #edge.on { opacity: 1; }
   #state { font: 18px -apple-system, Helvetica, Arial, sans-serif; color: #888; min-height: 1.3em; }
   #state.ok { color: #6c6; }
 </style>
@@ -62,7 +58,6 @@
 <body>
 <div id="stage"></div>
 <div id="topMask"></div>
-<div id="edge"></div>
 <button id="fs" type="button">Tap anywhere to go full screen</button>
 <div id="start">
   <div id="roomRow"><label for="room">Room code</label><input id="room" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>

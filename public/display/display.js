@@ -183,15 +183,13 @@ $('go').addEventListener('click', async () => {
 
 // --- Touch scrolling: drag or flick the text with a finger; the controller follows and takes over -----
 // The text moves `touchSpeed` times as far as the finger, and a quick flick keeps gliding and slows down by
-// itself, so a long way takes few swipes. (Safari leaves full screen when a swipe-down starts at the very
-// top edge; fewer swipes means fewer chances to start one there.)
+// itself. (Safari leaves full screen when a swipe-down starts at the very top edge; a page cannot stop that,
+// so for a rig that is touched, add the display to the Home Screen instead.)
 let drag = null;
 let glide = null;
 let ignorePlaybackUntil = 0;
 let lastScrubSent = 0;
 const sendScrub = (pos, end) => conn.send({ type: 'scrub', pos, end });
-const edgeLine = document.getElementById('edge');
-const showEdge = (on) => edgeLine?.classList.toggle('on', on);
 const speed = () => prompter.settings.touchSpeed || 1;
 
 function throttledScrub(pos) {
@@ -210,7 +208,7 @@ function stopGlide(send) {
 function startGlide(v) {
   // v: content px per second (positive = later in the script)
   let last = performance.now();
-  glide = { v: Math.max(-4500, Math.min(4500, v)) }; // capped, so a wild flick cannot fly through the whole script
+  glide = { v: Math.max(-2500, Math.min(2500, v)) }; // capped, so a wild flick cannot fly through the whole script
   const g = glide;
   const step = (now) => {
     if (glide !== g) return;
@@ -221,7 +219,7 @@ function startGlide(v) {
     const atEnd = (g.v > 0 && pos >= prompter.total - 0.01) || (g.v < 0 && pos <= 0.01);
     prompter.holdAt(pos);
     throttledScrub(pos);
-    g.v *= Math.exp(-dt / 0.35); // friction
+    g.v *= Math.exp(-dt / 0.22); // friction
     if (Math.abs(g.v) < 25 || atEnd) return stopGlide(true);
     requestAnimationFrame(step);
   };
@@ -232,7 +230,6 @@ document.addEventListener('touchstart', (e) => {
   if (!started || !prompter.settings.touch || e.touches.length !== 1 || !prompter.lineStarts.length) return;
   if (glide) stopGlide(true); // a touch stops a glide, then drags from where it stopped
   drag = { y0: e.touches[0].clientY, yc0: prompter.yAt(prompter.cur ?? 0), moved: false, samples: [] };
-  showEdge(true);
 }, { passive: true });
 document.addEventListener('touchmove', (e) => {
   if (!drag || e.touches.length !== 1) return;
@@ -252,7 +249,6 @@ const endDrag = (cancelled) => {
   if (!drag) return;
   const { moved, samples } = drag;
   drag = null;
-  setTimeout(() => showEdge(!!drag), 350);
   if (!moved) return;
   sendScrub(prompter.cur, true);
   // a quick flick keeps going
@@ -262,7 +258,7 @@ const endDrag = (cancelled) => {
     const dt = (b.t - a.t) / 1000;
     const stale = performance.now() - b.t > 80; // the finger paused before lifting: no flick
     const v = dt > 0 ? (b.y - a.y) / dt : 0;
-    if (!stale && Math.abs(v) > 300) return startGlide(v);
+    if (!stale && Math.abs(v) > 500) return startGlide(v);
   }
   ignorePlaybackUntil = performance.now() + 500; // let the controller's echoes of the drag settle
 };

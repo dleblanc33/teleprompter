@@ -163,9 +163,9 @@ test('a display scrub (finger drag) reaches controllers only, with a sane positi
 });
 
 import { sanitizeSettings, DEFAULT_SETTINGS } from '../shared/settings.js';
-test('touchSpeed is clamped and defaults to a gain above 1', () => {
-  assert.equal(DEFAULT_SETTINGS.touchSpeed >= 1.5, true);
+test('touchSpeed is clamped and defaults to 1 (the text follows the finger)', () => {
+  assert.equal(DEFAULT_SETTINGS.touchSpeed, 1);
   assert.equal(sanitizeSettings({ touchSpeed: 99 }).touchSpeed, 4);
-  assert.equal(sanitizeSettings({ touchSpeed: 0 }).touchSpeed, 1);
+  assert.equal(sanitizeSettings({ touchSpeed: 0 }).touchSpeed, 0.5);
   assert.equal(sanitizeSettings({ touchSpeed: 'x' }).touchSpeed, DEFAULT_SETTINGS.touchSpeed);
 });
