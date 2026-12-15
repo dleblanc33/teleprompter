@@ -32,6 +32,7 @@ codesign --verify --deep --strict "$APP"
 
 swift scripts/make-dmg-background.swift "$SRC/.background/background.png"
 ln -s /Applications "$SRC/Applications"
+cp scripts/dmg-help.html "$SRC/Click here if macOS blocks the app.html"
 
 mkdir -p dist
 RW="$WORK/rw.dmg"
@@ -49,14 +50,15 @@ tell application "Finder"
     set statusbar visible of container window to false
     set pathbar visible of container window to false
     set sidebar width of container window to 0
-    set bounds of container window to {160, 100, 920, 650} -- 760 wide; 550 tall = 520 of content plus the title bar and a little spare
+    set bounds of container window to {160, 80, 920, 710} -- 760 wide; 630 tall = 600 of content plus the title bar and a little spare
     set opts to the icon view options of container window
     set arrangement of opts to not arranged
     set icon size of opts to 128
     set text size of opts to 13
     set background picture of opts to file ".background:background.png"
-    set position of item "ScreenCue Prompter.app" of container window to {190, 250}
-    set position of item "Applications" of container window to {570, 250}
+    set position of item "ScreenCue Prompter.app" of container window to {190, 185}
+    set position of item "Applications" of container window to {570, 185}
+    set position of item "Click here if macOS blocks the app.html" of container window to {190, 385}
     update without registering applications
     delay 1
     close
@@ -72,4 +74,6 @@ hdiutil detach "$MOUNT" -quiet
 MOUNT=""
 rm -f "$DMG"
 hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -o "$DMG" -quiet
-ls -lh "$DMG"
+# a copy with a fixed name, so ".../releases/latest/download/ScreenCue-Prompter.dmg" always points at the newest
+cp "$DMG" "dist/ScreenCue-Prompter.dmg"
+ls -lh "$DMG" "dist/ScreenCue-Prompter.dmg"

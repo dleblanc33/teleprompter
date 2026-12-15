@@ -24,14 +24,15 @@ cat > "$STAGE/READ ME FIRST.txt" <<'TXT'
 ScreenCue Prompter (Apple Silicon Macs)
 
 1. Unzip this folder anywhere (Desktop or Documents is fine).
-2. Right-click "Teleprompter.command" > Open > Open.  (Only needed the first time.)
+2. Double-click "Teleprompter.command". If macOS blocks it, open System Settings > Privacy & Security, scroll to
+   Security and click "Open Anyway" (only needed the first time).
 3. Chrome opens the controller. Scan the QR code with the iPad camera.
 
-Or use "ScreenCue Prompter.app" in this folder instead (right-click > Open the first time): it starts the server and
+Or use "ScreenCue Prompter.app" in this folder instead (same "Open Anyway" step the first time): it starts the server and
 opens the controller in its own Chrome window. Drag it to the Dock. Keep it in this folder.
 
 To get updates from GitHub (instead of receiving a new zip): double-click "Enable-Updates.command" once
-(right-click > Open the first time). You need access to the private repository. After that, use the
+(same "Open Anyway" step the first time). You need access to the repository. After that, use the
 "Check for updates" button in the controller.
 
 Needs Google Chrome. Close the Terminal window to stop. Full instructions: README.md
