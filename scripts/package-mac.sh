@@ -22,7 +22,7 @@ mkdir -p "$STAGE/runtime"
 tar -xzf "$WORK/node.tgz" -C "$WORK" "node-$NODE_VERSION-$ARCH/bin/node"
 cp "$WORK/node-$NODE_VERSION-$ARCH/bin/node" "$STAGE/runtime/node"
 
-cp -R server shared public package.json package-lock.json Teleprompter.command "$STAGE/"
+cp -R server shared public package.json package-lock.json Teleprompter.command Enable-Updates.command "$STAGE/"
 cp README.md "$STAGE/README.md"
 (cd "$STAGE" && npm ci --omit=dev --silent)
 VERSION=$(node -p "require('./package.json').version")
@@ -35,6 +35,10 @@ Teleprompter (Apple Silicon Macs)
 1. Unzip this folder anywhere (Desktop or Documents is fine).
 2. Right-click "Teleprompter.command" > Open > Open.  (Only needed the first time.)
 3. Chrome opens the controller. Scan the QR code with the iPad camera.
+
+To get updates from GitHub (instead of receiving a new zip): double-click "Enable-Updates.command" once
+(right-click > Open the first time). You need access to the private repository. After that, use the
+"Check for updates" button in the controller.
 
 Needs Google Chrome. Close the Terminal window to stop. Full instructions: README.md
 If macOS says it can't be opened, run once in Terminal:  xattr -dr com.apple.quarantine <this folder>

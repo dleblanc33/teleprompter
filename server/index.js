@@ -18,15 +18,16 @@ export function versionInfo() {
   const read = (f) => {
     try { return JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')); } catch { return {}; }
   };
-  const out = { version: read('package.json').version || '0.0.0', ...pick(read('build.json')) };
-  if (!out.commit) {
-    try {
-      out.commit = execFileSync('git', ['describe', '--always', '--dirty'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
-    } catch { /* not a git checkout */ }
-  }
+  const git = (...args) => execFileSync('git', args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  const build = read('build.json');
+  const out = { version: read('package.json').version || '0.0.0', commit: undefined };
+  try {
+    // Only trust git when this folder is itself the repository root (not a parent repo).
+    if (fs.realpathSync(git('rev-parse', '--show-toplevel')) === fs.realpathSync(ROOT)) out.commit = git('describe', '--always', '--dirty');
+  } catch { /* not a git checkout */ }
+  if (!out.commit) Object.assign(out, { commit: build.commit, built: build.built }); // zip package: stamped at build time
   return out;
 }
-const pick = (b) => ({ commit: b.commit, built: b.built });
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',

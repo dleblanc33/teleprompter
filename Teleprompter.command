@@ -4,15 +4,21 @@
 cd "$(dirname "$0")" || exit 1
 
 open_controller() {
-  open -a "Google Chrome" "http://localhost:$1/control" 2>/dev/null || open "http://localhost:$1/control"
+  # 127.0.0.1, not "localhost": another program may own the IPv6 side of localhost.
+  open -a "Google Chrome" "http://127.0.0.1:$1/control" 2>/dev/null || open "http://127.0.0.1:$1/control"
 }
-in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+# A port counts as busy if anything answers on IPv4 or IPv6.
+in_use() {
+  (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && return 0
+  curl -gs --max-time 1 -o /dev/null "http://[::1]:$1/" 2>/dev/null && return 0
+  return 1
+}
 
 # Find a port: reuse our own server if it is already running, else the first free port from 3000.
 PORT=""
 for p in $(seq "${START_PORT:-3000}" $((${START_PORT:-3000} + 30))); do
   if in_use "$p"; then
-    if [ "$(curl -fs --max-time 1 "http://localhost:$p/health" 2>/dev/null)" = "teleprompter ok" ]; then
+    if [ "$(curl -fs --max-time 1 "http://127.0.0.1:$p/health" 2>/dev/null)" = "teleprompter ok" ]; then
       open_controller "$p"   # our server is already running here
       exit 0
     fi
@@ -40,7 +46,7 @@ caffeinate -i -w $$ &   # keep the Mac awake while this window is open
 # Open Chrome once the server answers (first start only).
 (
   for _ in $(seq 1 50); do
-    [ "$(curl -fs --max-time 1 "http://localhost:$PORT/health" 2>/dev/null)" = "teleprompter ok" ] && break
+    [ "$(curl -fs --max-time 1 "http://127.0.0.1:$PORT/health" 2>/dev/null)" = "teleprompter ok" ] && break
     sleep 0.1
   done
   open_controller "$PORT"

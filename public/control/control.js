@@ -471,7 +471,7 @@ $('checkUpdate').addEventListener('click', async () => {
   updMsg('Checking…');
   try {
     const r = await postJson('/api/update/check');
-    if (!r.supported) return updMsg('Updates come from a new zip file, not git.');
+    if (!r.supported) return updMsg('This copy came from a zip, so it cannot pull from git yet. Double-click Enable-Updates.command in this folder once to switch it to git updates.');
     if (r.error) return updMsg(r.error);
     if (r.behind > 0) {
       if (r.dirty) return updMsg(`${r.behind} update(s) available, but you have uncommitted changes in this folder. Commit or discard them first.`);
