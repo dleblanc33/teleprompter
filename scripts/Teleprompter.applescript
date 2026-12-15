@@ -1,6 +1,6 @@
 -- Source for Teleprompter.app (built by scripts/build-app.sh).
 -- Starts the teleprompter server, opens the controller in ONE Chrome app window (no tabs or address
--- bar) (the page sizes it to fill the screen, or restores its last size), and stops the server when you quit.
+-- bar) (the page sizes it to fill the screen, or restores its last size), closes that window and stops the server when you quit.
 property ownsServer : false
 property thePort : ""
 property chromePath : "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -50,6 +50,25 @@ on focusWindow()
 	return false
 end focusWindow
 
+-- Close the controller window this app opened (other Chrome windows and tabs are left alone).
+-- Needs the same one-time Chrome permission as focusWindow; without it the window just stays open.
+on closeWindow()
+	try
+		if application "Google Chrome" is running then
+			tell application "Google Chrome"
+				repeat with w in (reverse of (get windows))
+					try
+						if (URL of active tab of w) contains "/control?app=1" then close w
+					end try
+				end repeat
+			end tell
+			my logLine("closed the Chrome app window")
+		end if
+	on error errMsg
+		my logLine("could not close the Chrome window (" & errMsg & ")")
+	end try
+end closeWindow
+
 on openWindow()
 	if thePort is "" then return
 	set nowEpoch to (do shell script "date +%s") as integer
@@ -98,6 +117,7 @@ on reopen
 end reopen
 
 on quit
+	my closeWindow()
 	if ownsServer then
 		try
 			do shell script "bash " & quoted form of (my projectDir() & "/scripts/app-stop.sh")
