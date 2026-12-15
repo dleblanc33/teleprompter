@@ -170,6 +170,7 @@ export class Prompter {
         const sp = document.createElement('span');
         sp.textContent = words[i].text;
         if (!words[i].spoken) sp.className = 'aside';
+        else if (words[i].color) sp.style.color = words[i].color;
         this.spans[i] = sp;
         seg.appendChild(sp);
         if (i < line.end - 1 && !(this.forced && this.forced.has(i + 1))) seg.appendChild(document.createTextNode(' '));

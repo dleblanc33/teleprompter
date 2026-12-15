@@ -69,6 +69,12 @@ In Safari: Share → **Add to Home Screen**. The icon opens the display full scr
 | Reading-line marker | Subtle arrow and line at the reading position (off by default) |
 | Preview | Exactly what the iPad shows; the bar underneath is your place in the script (click to jump) |
 
+### Coloring parts of the script (e.g. one color per speaker)
+
+Use the **Color** buttons above the script box. With text selected, the color applies to the selection. With nothing selected, it applies to the paragraph where the cursor is. **Plain** removes colors the same way.
+
+The buttons write simple tags into the script, which you can also type by hand: `{yellow}Host line.{/}` and `{cyan}Guest line.{/}`. A tag applies until the next tag, `{/}` returns to white, and `{#ff8800}` style hex colors work. Colors: yellow, cyan, green, orange, pink, red, blue, purple. The tags never show on the iPad and don't affect word counts or voice tracking.
+
 Keyboard: `Space` play/pause · `↑`/`↓` speed (Shift = bigger steps) · `←`/`→` paragraph · `Home` top · `V` voice. Shortcuts are ignored while you type in the script box. The script and settings are saved in this browser automatically.
 
 ## Voice tracking
@@ -77,7 +83,7 @@ Turn on **Follow my voice** (Chrome only; uses the Web Speech API, which sends a
 
 - It matches what it hears against a window just ahead of your position, tolerating skipped words, small wording changes and short ad-libs.
 - Small moves are cheap; big jumps need strong evidence (several matching content words). Single common words never move it.
-- The display eases to the new position rather than snapping. If you pause it holds still. If you go off script it waits, widening its search the longer you are away, and catches up when you return to the script.
+- The recognizer reports your position a moment after you speak, so the prompter aims a few words ahead of the reported word and keeps scrolling at your measured pace between reports, then smoothly corrects at the next one. If you pause (no reports for about a second) it stops and holds still. If you go off script it waits, widening its search the longer you are away, and catches up when you return to the script.
 - The controller shows what it hears, where it thinks you are (highlighted word), a confidence meter and the recognizer state. If Chrome's recognizer stops on its own, it restarts automatically.
 - **Manual controls always win.** Play/pause, speed, top, paragraph jumps and clicking the progress bar turn voice tracking off immediately and take over from the current spot. Turn it back on any time (switch or `V`) and it resumes from where you are.
 
