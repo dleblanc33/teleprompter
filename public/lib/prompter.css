@@ -1,6 +1,8 @@
 /* The prompter fills whatever box it is mounted in (the iPad viewport, or the
    scaled preview). Position is driven only by transform on .tp-inner. */
 .tp-root {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%; /* stop iOS from inflating text, so wrapping is predictable */
   position: relative;
   overflow: hidden;
   background: #000;
@@ -34,6 +36,10 @@
 }
 .tp-text p {
   margin: 0;
+}
+.tp-text .ln {
+  display: block;
+  white-space: nowrap;
 }
 .tp-text .gap {
   height: calc(var(--tp-fs, 64px) * var(--tp-lh, 1.4) * 0.7);

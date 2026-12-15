@@ -122,3 +122,11 @@ export function wordForToken(parsed, tokenIdx) {
   const t = parsed.tokens[tokenIdx];
   return t ? t.word : parsed.words.length;
 }
+
+/** Small stable string hash (djb2) used to tell whether two devices are laying out the same text. */
+export function hashText(text) {
+  let h = 5381;
+  const t = String(text);
+  for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}

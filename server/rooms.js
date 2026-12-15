@@ -75,6 +75,12 @@ export class RoomManager {
     room.lastActive = this.now();
 
     if (client.role === 'display') {
+      if (msg.type === 'layout' && typeof msg.sig === 'string' && msg.sig.length < 200 && Array.isArray(msg.starts) && msg.starts.length <= 200_000) {
+        const starts = msg.starts.filter((n) => Number.isInteger(n) && n >= 0);
+        room.layout = { type: 'layout', sig: msg.sig, starts };
+        for (const c of room.clients) if (c.role === 'controller') c.send(room.layout);
+        return;
+      }
       if (msg.type === 'info') {
         client.info = { w: finite(msg.w, 1, 20000, null), h: finite(msg.h, 1, 20000, null) };
         this._presence(room);
@@ -144,6 +150,7 @@ export class RoomManager {
       snapshot: room.snapshot,
     });
     this._presence(room);
+    if (role === 'controller' && room.layout) client.send(room.layout);
   }
 
   leave(client) {

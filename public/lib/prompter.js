@@ -1,7 +1,7 @@
 // Renders the script and scrolls it with a CSS transform driven by rAF.
 // Used by the iPad display and by the controller's live preview (same code => same wrapping).
 import { follow } from '/shared/timing.js';
-import { parseScript } from '/shared/script.js';
+import { parseScript, hashText } from '/shared/script.js';
 import { DEFAULT_SETTINGS, sanitizeSettings } from '/shared/settings.js';
 
 export class Prompter {
@@ -34,6 +34,10 @@ export class Prompter {
     this._lastY = NaN;
     this._lastFrame = 0;
     this._running = false;
+    this.forced = null; // Set of word indices that start a line (copied from the real display)
+    this.lineStarts = []; // measured: first word index of each visual line
+    this.onLayout = null; // (starts, sig) => void; called when the measured line breaks change
+    this._sentLayout = '';
 
     this._applySettings();
     if (typeof ResizeObserver !== 'undefined') {
@@ -49,13 +53,45 @@ export class Prompter {
 
   setContent(textOrParsed) {
     this.parsed = typeof textOrParsed === 'string' ? parseScript(textOrParsed) : textOrParsed;
+    this.forced = null; // forced breaks belong to the old text
     this._render();
   }
 
   setSettings(s) {
+    const old = this.settings;
     this.settings = sanitizeSettings(s, this.settings);
+    const rewrap = old.fontSize !== this.settings.fontSize || old.lineHeight !== this.settings.lineHeight || old.margin !== this.settings.margin;
     this._applySettings();
+    if (rewrap && this.forced) {
+      this.forced = null; // breaks measured at the old size no longer apply
+      this._render();
+      return;
+    }
     this._measure();
+  }
+
+  /** Identifies text + the settings that affect wrapping + box size; layouts only apply on a match. */
+  layoutSig() {
+    const s = this.settings;
+    return [hashText(this.parsed.text), s.fontSize, s.lineHeight, s.margin, this.root.clientWidth, this.root.clientHeight].join('|');
+  }
+
+  /** Force the line breaks measured on another device (null = natural wrapping). */
+  setForcedBreaks(starts) {
+    const next = starts ? new Set(starts) : null;
+    const same = (!next && !this.forced) || (next && this.forced && next.size === this.forced.size && [...next].every((x) => this.forced.has(x)));
+    if (same) return;
+    this.forced = next;
+    this._render();
+  }
+
+  emitLayout(force = false) {
+    if (!this.onLayout || this.forced || !this.lineStarts.length) return;
+    const sig = this.layoutSig();
+    const key = sig + '#' + this.lineStarts.join(',');
+    if (!force && key === this._sentLayout) return;
+    this._sentLayout = key;
+    this.onLayout(this.lineStarts, sig);
   }
 
   setModel(m) {
@@ -124,13 +160,19 @@ export class Prompter {
         continue;
       }
       const p = document.createElement('p');
+      let seg = p;
       for (let i = line.start; i < line.end; i++) {
+        if (this.forced && (i === line.start || this.forced.has(i))) {
+          seg = document.createElement('span');
+          seg.className = 'ln';
+          p.appendChild(seg);
+        }
         const sp = document.createElement('span');
         sp.textContent = words[i].text;
         if (!words[i].spoken) sp.className = 'aside';
         this.spans[i] = sp;
-        p.appendChild(sp);
-        if (i < line.end - 1) p.appendChild(document.createTextNode(' '));
+        seg.appendChild(sp);
+        if (i < line.end - 1 && !(this.forced && this.forced.has(i + 1))) seg.appendChild(document.createTextNode(' '));
       }
       frag.appendChild(p);
     }
@@ -142,6 +184,7 @@ export class Prompter {
   _measure() {
     const xs = [];
     const ys = [];
+    const starts = [];
     const spans = this.spans;
     let i = 0;
     while (i < spans.length) {
@@ -153,14 +196,17 @@ export class Prompter {
         if (spans[j + 1].parentNode !== spans[a].parentNode) break;
         j++;
       }
+      starts.push(a);
       xs.push((a + j + 1) / 2);
       ys.push(top + spans[a].offsetHeight / 2);
       i = j + 1;
     }
     this.xs = xs;
     this.ys = ys;
+    this.lineStarts = starts;
     this._lastY = NaN;
     if (this.cur != null) this._paint();
+    this.emitLayout();
   }
 
   yAt(pos) {

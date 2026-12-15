@@ -116,3 +116,18 @@ test('pings answered with server time; rejoin moves rooms', () => {
   assert.equal(rm.rooms.get('TWO22').clients.size, 1);
   assert.equal(normalizeRoom(' ab-cd e!'), 'ABCDE');
 });
+
+test('display layout is relayed to controllers and replayed to a controller that joins later', () => {
+  const rm = new RoomManager();
+  const ctl = client(), d = client();
+  rm.handle(ctl, { type: 'join', role: 'controller', room: 'LAYO1' });
+  rm.handle(d, { type: 'join', role: 'display', room: 'LAYO1' });
+  rm.handle(d, { type: 'layout', sig: 'abc|72|1.35|10|1194|834', starts: [0, 5, 11, 'x', -2, 1.5] });
+  assert.deepEqual(ctl.last('layout'), { type: 'layout', sig: 'abc|72|1.35|10|1194|834', starts: [0, 5, 11] });
+  assert.equal(d.got.filter((m) => m.type === 'layout').length, 0, 'not echoed to displays');
+  const late = client();
+  rm.handle(late, { type: 'join', role: 'controller', room: 'LAYO1' });
+  assert.deepEqual(late.last('layout').starts, [0, 5, 11]);
+  rm.handle(ctl, { type: 'layout', sig: 'x', starts: [1] }); // controllers cannot publish layouts
+  assert.deepEqual(late.last('layout').starts, [0, 5, 11]);
+});

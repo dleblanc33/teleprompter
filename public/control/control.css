@@ -16,7 +16,7 @@ button:hover, .btn:hover { background:#343a42; }
 button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; min-width:96px; }
 button.primary.playing { background:#c2410c; border-color:#c2410c; }
 .room input { width:7em; text-align:center; font:600 15px ui-monospace, Menlo, monospace; letter-spacing:3px; text-transform:uppercase; cursor:text; }
-main { display:grid; grid-template-columns: minmax(260px, 0.75fr) minmax(460px, 1.25fr); gap:16px; padding:16px; height:calc(100vh - 54px); }
+main { display:grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap:16px; padding:16px; height:calc(100vh - 54px); }
 #left, #right { display:flex; flex-direction:column; gap:10px; min-height:0; }
 #right { overflow-y:auto; padding-right:4px; }
 .bar { display:flex; align-items:center; gap:10px; }
@@ -61,3 +61,6 @@ kbd { background:#2a2e34; border:1px solid var(--line); border-bottom-width:2px;
 #menuPanel[hidden] { display:none; }
 .menuRow { display:flex; gap:8px; flex-wrap:wrap; }
 #updateMsg:empty { display:none; }
+
+/* Preview + transport stay pinned; the settings scroll underneath. */
+#stageBar { position:sticky; top:0; z-index:5; background:var(--bg); padding-bottom:6px; display:flex; flex-direction:column; gap:8px; }
