@@ -591,7 +591,12 @@ $('checkUpdate').addEventListener('click', async () => {
     if (r.source === 'release') {
       if (r.error) return updMsg(r.error);
       if (!r.newer) return updMsg(`You have the latest version (v${r.current}).`);
-      updMsg(`Version ${r.latest} is available (you have ${r.current}). Download it, open it, and drag ScreenCue Prompter onto Applications again. Quit the app first.`);
+      if (r.canInstall && r.digest) {
+        updMsg(`Version ${r.latest} is available (you have ${r.current}). "Update now" downloads and checks it, then the app closes and reopens by itself.`);
+        $('applyUpdate').hidden = false;
+        return;
+      }
+      updMsg(`Version ${r.latest} is available (you have ${r.current}). ${r.canInstall ? '' : (r.installReason || '') + ' '}Download it, quit the app, and drag ScreenCue Prompter onto Applications.`);
       const a = $('releaseLink');
       a.href = r.url;
       a.hidden = false;
@@ -614,11 +619,12 @@ $('checkUpdate').addEventListener('click', async () => {
 
 $('applyUpdate').addEventListener('click', async () => {
   $('applyUpdate').hidden = true;
-  updMsg('Updating…');
+  updMsg('Updating… (an app download can take a minute)');
   try {
     const r = await postJson('/api/update/apply');
     if (!r.ok) return updMsg(r.error);
     if (!r.changed) return updMsg('Already up to date.');
+    if (r.restarting) return updMsg(`Installing version ${r.version}. This window will close and the app will reopen in a few seconds. (macOS may ask again to let it control Chrome.)`);
     // Shown (in a dialog) once the page reloads, so it is not lost.
     if (r.appRebuilt) sessionStorage.setItem('tp.notice', 'The update is installed and the ScreenCue Prompter Dock app was rebuilt. Quit the app from its Dock icon and open it again to use the new version.');
     else if (r.appError) sessionStorage.setItem('tp.notice', `The update is installed, but rebuilding the Dock app failed (${r.appError}). Run "bash scripts/build-app.sh" in the Teleprompter folder.`);

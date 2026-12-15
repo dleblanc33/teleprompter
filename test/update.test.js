@@ -166,7 +166,8 @@ test('no Dock app in the folder: nothing is rebuilt', async () => {
   assert.equal(fs.existsSync(path.join(clone, 'built.txt')), false);
 });
 
-import { checkRelease, isNewerVersion } from '../server/update.js';
+import { checkRelease, isNewerVersion, installContext, applyRelease, downloadVerified, releaseConfig, httpGet } from '../server/update.js';
+import crypto from 'node:crypto';
 
 test('isNewerVersion compares x.y.z numerically', () => {
   assert.equal(isNewerVersion('1.10.0', '1.9.2'), true);
@@ -176,7 +177,7 @@ test('isNewerVersion compares x.y.z numerically', () => {
 });
 
 test('checkRelease: newer release gives the DMG link; same or no release says up to date; errors are reported', async () => {
-  const rel = { tag_name: 'v1.10.0', name: 'Big one', html_url: 'https://github.com/o/r/releases/tag/v1.10.0', assets: [{ name: 'Teleprompter-1.10.0-mac-arm64.dmg', browser_download_url: 'https://github.com/o/r/releases/download/v1.10.0/x.dmg' }] };
+  const rel = { tag_name: 'v1.10.0', name: 'Big one', html_url: 'https://github.com/o/r/releases/tag/v1.10.0', assets: [{ name: 'Teleprompter-1.10.0-mac-arm64.dmg', browser_download_url: 'https://github.com/dleblanc33/teleprompter/releases/download/v1.10.0/x.dmg' }] };
   const ok = (body, status = 200) => async () => ({ ok: status < 400, status, json: async () => body });
   let r = await checkRelease('1.9.2', { fetchImpl: ok(rel) });
   assert.equal(r.newer, true);
@@ -191,6 +192,92 @@ test('checkRelease: newer release gives the DMG link; same or no release says up
   r = await checkRelease('1.9.2', { fetchImpl: async () => { throw new Error('offline'); } });
   assert.match(r.error, /offline/);
   // a link that is not on github.com is never offered
-  r = await checkRelease('1.9.2', { fetchImpl: ok({ tag_name: 'v2.0.0', html_url: 'https://evil.example/x', assets: [] }) });
+  r = await checkRelease('1.9.2', { fetchImpl: ok({ tag_name: 'v2.0.0', html_url: 'https://evil.example/x', assets: [{ name: 'a.dmg', browser_download_url: 'https://evil.example/a.dmg' }] }) });
   assert.equal(r.url, null);
+  assert.equal(r.assetUrl, null);
+});
+
+import { Readable } from 'node:stream';
+const body = (bytes) => async () => ({ status: 200, stream: Readable.from([bytes]) });
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+
+test('releaseConfig: GitHub by default; TP_RELEASES_URL moves both the API and the allowed download origin', () => {
+  assert.match(releaseConfig({}).api, /api\.github\.com/);
+  assert.equal(releaseConfig({}).assetPrefix.startsWith('https://github.com/'), true);
+  const c = releaseConfig({ TP_RELEASES_URL: 'http://127.0.0.1:9/rel.json' });
+  assert.equal(c.assetPrefix, 'http://127.0.0.1:9/');
+});
+
+test('checkRelease reports the sha256 digest and only accepts downloads from the allowed origin', async () => {
+  const good = 'https://github.com/dleblanc33/teleprompter/releases/download/v2.0.0/x.dmg';
+  const rel = { tag_name: 'v2.0.0', html_url: 'https://github.com/o/r/releases/tag/v2.0.0', assets: [{ name: 'x.dmg', browser_download_url: good, digest: 'sha256:' + 'a'.repeat(64) }] };
+  const f = async () => ({ ok: true, status: 200, json: async () => rel });
+  let r = await checkRelease('1.0.0', { fetchImpl: f });
+  assert.equal(r.assetUrl, good);
+  assert.equal(r.digest, 'a'.repeat(64));
+  rel.assets[0].digest = 'md5:abc';
+  r = await checkRelease('1.0.0', { fetchImpl: f });
+  assert.equal(r.digest, null);
+  rel.assets[0].browser_download_url = 'https://github.com/someone-else/repo/releases/download/v2/x.dmg';
+  r = await checkRelease('1.0.0', { fetchImpl: f });
+  assert.equal(r.assetUrl, null);
+});
+
+test('installContext: only an installed, writable .app on macOS', () => {
+  assert.equal(installContext('/Users/a/Projects/Teleprompter', 'darwin').eligible, false);
+  assert.equal(installContext('/Applications/X.app/Contents/Resources/teleprompter', 'linux').eligible, false);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tp-ctx-'));
+  const root = path.join(dir, 'ScreenCue Prompter.app', 'Contents', 'Resources', 'teleprompter');
+  const c = installContext(root, 'darwin');
+  assert.equal(c.eligible, true);
+  assert.equal(c.appPath, path.join(dir, 'ScreenCue Prompter.app'));
+  fs.chmodSync(dir, 0o555);
+  try {
+    if (process.getuid?.() !== 0) assert.equal(installContext(root, 'darwin').eligible, false);
+  } finally { fs.chmodSync(dir, 0o755); }
+});
+
+test('downloadVerified keeps a matching file and throws away a mismatching one', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tp-dl-'));
+  const data = Buffer.from('pretend this is a disk image');
+  const ok = path.join(dir, 'ok.dmg');
+  await downloadVerified('https://x/y', ok, sha(data), body(data));
+  assert.equal(fs.readFileSync(ok).toString(), data.toString());
+  const bad = path.join(dir, 'bad.dmg');
+  await assert.rejects(downloadVerified('https://x/y', bad, sha(Buffer.from('other')), body(data)), /checksum/);
+  assert.equal(fs.existsSync(bad), false);
+  await assert.rejects(downloadVerified('https://x/y', path.join(dir, 'n.dmg'), 'a', async () => ({ status: 500 })), /HTTP 500/);
+});
+
+test('applyRelease refuses when it cannot install, is up to date, or has no checksum; never spawns the helper', async () => {
+  let spawned = 0;
+  const spawnImpl = () => { spawned++; return { unref() {} }; };
+  const rel = (extra = {}) => async () => ({ ok: true, status: 200, json: async () => ({ tag_name: 'v2.0.0', html_url: 'https://github.com/o/r', assets: [{ name: 'x.dmg', browser_download_url: 'https://github.com/dleblanc33/teleprompter/releases/download/v2.0.0/x.dmg', ...extra }] }) });
+  const ctx = { eligible: true, appPath: path.join(os.tmpdir(), 'nope.app') };
+  let r = await applyRelease('/x', '1.0.0', { fetchImpl: rel(), spawnImpl, ctx: { eligible: false, reason: 'no' } });
+  assert.deepEqual([r.ok, r.error], [false, 'no']);
+  r = await applyRelease('/x', '2.0.0', { fetchImpl: rel(), spawnImpl, ctx });
+  assert.deepEqual([r.ok, r.changed], [true, false]);
+  r = await applyRelease('/x', '1.0.0', { fetchImpl: rel(), spawnImpl, ctx });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /checksum/);
+  assert.equal(spawned, 0);
+});
+
+import http from 'node:http';
+test('httpGet follows redirects, refuses plain http unless allowed, and a download through it verifies', async () => {
+  const data = Buffer.alloc(300_000, 7);
+  const srv = http.createServer((req, res) => {
+    if (req.url === '/start') { res.writeHead(302, { Location: '/real' }); return res.end(); }
+    res.writeHead(200, { 'Content-Length': data.length });
+    res.end(data);
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const origin = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    await assert.rejects(httpGet(origin + '/start'), /not over https/);
+    const dest = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tp-get-')), 'f.bin');
+    await downloadVerified(origin + '/start', dest, sha(data), (u) => httpGet(u, { allowHttpOrigin: origin }));
+    assert.equal(fs.statSync(dest).size, data.length);
+  } finally { srv.close(); }
 });

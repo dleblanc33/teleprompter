@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import { RoomManager, normalizeRoom } from './rooms.js';
 import { ScriptLibrary, cleanName, defaultDataDir, migrateLegacyData, MAX_TEXT } from './library.js';
-import { checkUpdates, checkRelease, applyUpdate, isLoopback, isLocalControlRequest } from './update.js';
+import { checkUpdates, checkRelease, applyRelease, installContext, isCheckout, applyUpdate, isLoopback, isLocalControlRequest } from './update.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -72,6 +72,19 @@ function resolveStatic(urlPath) {
 const BUILD = versionInfo();
 const SUPERVISED = process.env.TP_SUPERVISED === '1'; // set by Teleprompter.command, which restarts on exit code 75
 let updating = false;
+
+// Git checkouts pull from GitHub. Installed apps (DMG / zip) look at the published releases and,
+// when they live in a place they can write to, can install the new version themselves.
+async function checkForUpdate() {
+  const r = await checkUpdates(ROOT);
+  if (r.supported) return r;
+  const rel = await checkRelease(BUILD.version);
+  const ctx = installContext(ROOT);
+  return { ...rel, canInstall: ctx.eligible, installReason: ctx.reason };
+}
+async function applyAnyUpdate() {
+  return (await isCheckout(ROOT)) ? applyUpdate(ROOT) : applyRelease(ROOT, BUILD.version);
+}
 
 function readJson(req, limit = 700_000) {
   return new Promise((resolve, reject) => {
@@ -216,9 +229,7 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
       if (updating) return send(409, JSON.stringify({ error: 'An update is already running.' }), TYPES['.json']);
       updating = true;
       // Git checkouts pull from GitHub; DMG and zip copies just look for a newer published release.
-      const job = u.pathname.endsWith('check')
-        ? checkUpdates(ROOT).then((r) => (r.supported ? r : checkRelease(BUILD.version)))
-        : applyUpdate(ROOT);
+      const job = u.pathname.endsWith('check') ? checkForUpdate() : applyAnyUpdate();
       job
         .then((r) => {
           send(200, JSON.stringify(r), TYPES['.json']);
