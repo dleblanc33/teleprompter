@@ -281,3 +281,14 @@ test('httpGet follows redirects, refuses plain http unless allowed, and a downlo
     assert.equal(fs.statSync(dest).size, data.length);
   } finally { srv.close(); }
 });
+
+test('checkRelease: a rate-limited 403 says so and when to retry', async () => {
+  const reset = Math.floor(Date.now() / 1000) + 600;
+  const headers = new Map([['x-ratelimit-remaining', '0'], ['x-ratelimit-reset', String(reset)]]);
+  let r = await checkRelease('1.0.0', { fetchImpl: async () => ({ ok: false, status: 403, headers }) });
+  assert.match(r.error, /limiting update checks/);
+  assert.match(r.error, /Try again after/);
+  // a 403 that is not a rate limit keeps the plain message
+  r = await checkRelease('1.0.0', { fetchImpl: async () => ({ ok: false, status: 403, headers: new Map([['x-ratelimit-remaining', '12']]) }) });
+  assert.match(r.error, /HTTP 403/);
+});

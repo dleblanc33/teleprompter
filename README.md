@@ -118,7 +118,7 @@ Turn on **Follow my voice** (Chrome only; uses the Web Speech API, which sends a
 - Turn on **Do Not Disturb** so notifications do not appear over the text.
 - Lock rotation or set the orientation you want before tapping Tap to start.
 - **Full screen:** pinch two fingers together on the display to leave full screen. To go back in, tap anywhere on the display (or the "Tap anywhere to go full screen" button): Safari only allows entering full screen from a one-finger tap, never from a pinch. A swipe down from the top edge also leaves full screen; that is Safari's own gesture and a web page cannot turn it off. In Home Screen mode there is no full-screen state to leave.
-- **Scrolling with a finger:** with "Touch scrolling on iPad" on, drag the text, or flick it and it keeps gliding. **Touch scroll speed** sets how far the text moves per bit of finger movement (higher means fewer swipes). A faint dashed line shows near the top while a finger is down: Safari leaves full screen when a swipe down starts above it, so start swipes below it, or add the display to the Home Screen, where this cannot happen.
+- **Scrolling with a finger:** with "Touch scrolling on iPad" on, drag the text, or flick it and it glides a little. **Touch scroll speed** sets how far the text moves per bit of finger movement (1 follows your finger exactly). Safari leaves full screen when a swipe down starts at the very top edge, and a web page cannot prevent that; if you touch the iPad while presenting, add the display to the Home Screen, where it cannot happen.
 - Raise brightness to maximum for teleprompter glass.
 - Keep the iPad plugged in.
 

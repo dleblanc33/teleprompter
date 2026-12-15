@@ -85,6 +85,12 @@ export async function checkRelease(current, { fetchImpl = fetch, config = releas
   try {
     const res = await fetchImpl(config.api, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'teleprompter-update-check' }, signal: AbortSignal.timeout(15_000) });
     if (res.status === 404) return { supported: true, source: 'release', current, latest: current, newer: false };
+    if ((res.status === 403 || res.status === 429) && res.headers?.get?.('x-ratelimit-remaining') === '0') {
+      // GitHub allows 60 anonymous checks an hour per network address (shared by everyone on that Wi-Fi).
+      const at = Number(res.headers.get('x-ratelimit-reset')) * 1000;
+      const when = at ? ` Try again after ${new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : ' Try again in a while.';
+      return { supported: true, source: 'release', current, error: `GitHub is limiting update checks from this network for now.${when}` };
+    }
     if (!res.ok) return { supported: true, source: 'release', current, error: `Could not reach GitHub (HTTP ${res.status}).` };
     rel = await res.json();
   } catch (e) {
