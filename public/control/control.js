@@ -218,7 +218,7 @@ $('newRoom').addEventListener('click', () => {
 });
 
 let info = null;
-fetch('/api/info').then((r) => r.json()).then((i) => { info = i; renderUrls(); renderVersion(); $('updateControls').hidden = !i.canUpdate; }).catch(() => {});
+fetch('/api/info').then((r) => r.json()).then((i) => { info = i; renderUrls(); renderVersion(); $('updateControls').hidden = !i.canUpdate; silentUpdateCheck(); }).catch(() => {});
 function renderVersion() {
   const b = info?.build;
   if (!b) return;
@@ -558,6 +558,8 @@ window.addEventListener('keydown', (e) => {
     ArrowDown: () => setWpm(wpm - step),
     ArrowLeft: () => jumpPara(-1),
     ArrowRight: () => jumpPara(1),
+    PageDown: () => jumpPara(1), // presentation clickers send Page Up / Page Down
+    PageUp: () => jumpPara(-1),
     Home: jumpTop,
     Enter: jumpTop,
     NumpadEnter: jumpTop,
@@ -652,6 +654,28 @@ $('applyUpdate').addEventListener('click', async () => {
     updMsg(e.message);
   }
 });
+
+// A quiet check for a newer version: a yellow dot on the version button. At most once every 6 hours (GitHub allows
+// only 60 anonymous checks an hour per network), and never an error message: only a "yes, there is one".
+const UPDATE_CACHE = 'tp.updateCheck';
+function markUpdate(available, latest) {
+  $('menuBtn').classList.toggle('hasUpdate', !!available);
+  $('menuBtn').title = available ? `Update available${latest ? ` (version ${latest})` : ''}. Open this menu and press Check for updates.` : 'Version and updates';
+  if (available && !$('updateMsg').textContent) updMsg(`A new version${latest ? ` (${latest})` : ''} is available. Press Check for updates.`);
+}
+async function silentUpdateCheck() {
+  if (!info?.canUpdate) return;
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(UPDATE_CACHE)); } catch { /* ignore */ }
+  if (cached && cached.version === info.build.version && Date.now() - cached.at < 6 * 3600 * 1000) return markUpdate(cached.available, cached.latest);
+  try {
+    const r = await postJson('/api/update/check');
+    if (r.error || r.supported === false) return;
+    const available = r.source === 'release' ? !!r.newer : r.behind > 0;
+    localStorage.setItem(UPDATE_CACHE, JSON.stringify({ at: Date.now(), version: info.build.version, available, latest: r.latest || null }));
+    markUpdate(available, r.latest);
+  } catch { /* offline or rate limited: stay quiet */ }
+}
 
 // ---- header menu (version + updates) -------------------------------------------
 function setMenu(open) {
