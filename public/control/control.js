@@ -104,6 +104,7 @@ let displaySize = (() => {
   } catch { /* ignore */ }
   return IPAD_DEFAULT;
 })();
+let lastPreviewKey = '';
 function updatePreviewSize() {
   const d = displays.find((x) => x.w && x.h);
   if (d && (d.w !== displaySize.w || d.h !== displaySize.h)) {
@@ -112,8 +113,16 @@ function updatePreviewSize() {
   }
   const { w, h } = displaySize;
   const availW = Math.max(200, $('right').clientWidth - 6);
-  const maxH = Math.max(240, window.innerHeight - 200); // header + progress + transport stay visible under it
+  // Give the preview whatever height is left after the header and all the controls below it,
+  // so the whole controller fits without scrolling (it shrinks, keeping the iPad's ratio, if needed).
+  const right = $('right');
+  const content = right.lastElementChild.getBoundingClientRect().bottom - right.firstElementChild.getBoundingClientRect().top;
+  const others = content - $('previewBox').offsetHeight;
+  const maxH = Math.max(160, window.innerHeight - $('banner').offsetHeight - 32 - others - 4);
   const scale = Math.min(availW / w, maxH / h);
+  const key = [w, h, Math.round(w * scale), Math.round(h * scale)].join('x');
+  if (key === lastPreviewKey) return;
+  lastPreviewKey = key;
   const p = $('preview');
   p.style.width = w + 'px';
   p.style.height = h + 'px';
@@ -296,7 +305,7 @@ function jumpTop() {
 }
 function jumpPara(dir) {
   manual();
-  sendPlayback({ pos: paragraphJump(parsed, currentPos(), dir), ease: 450 });
+  sendPlayback({ pos: paragraphJump(parsed, currentPos(), dir, (w) => prompter.lineMidAt(w)), ease: 450 });
 }
 
 $('play').addEventListener('click', togglePlay);
@@ -449,6 +458,7 @@ function tick() {
   const mm = Math.floor(left / 60);
   const ss = String(Math.floor(left % 60)).padStart(2, '0');
   $('posInfo').textContent = `word ${Math.min(n, Math.floor(pos) + 1)} / ${n} · paragraph ${n ? para : 0} / ${parsed.paragraphs.length} · ${mm}:${ss} left at ${wpm} wpm`;
+  updatePreviewSize(); // controls below may have grown or shrunk (status lines)
   // Is the preview wrapping exactly like the iPad? Say so, or say why not.
   const note = $('syncNote');
   if (!displays.length) { note.textContent = ''; mismatchSince = 0; }

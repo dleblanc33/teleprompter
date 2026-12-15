@@ -29,7 +29,7 @@ textarea { flex:1; min-height:200px; resize:none; background:var(--panel); color
 #progressFill { height:100%; width:0; background:var(--accent); }
 .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .transport .inline { margin-left:auto; display:flex; align-items:center; gap:6px; color:var(--muted); }
-.grid { display:grid; grid-template-columns:1fr 1fr; gap:10px 16px; }
+.grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px 14px; align-items:end; }
 .grid label { display:flex; flex-direction:column; gap:2px; color:var(--muted); font-size:12px; }
 .grid output { float:right; color:var(--text); }
 .grid label { position:relative; }
@@ -37,9 +37,13 @@ textarea { flex:1; min-height:200px; resize:none; background:var(--panel); color
 input[type=range] { width:100%; accent-color:var(--accent); }
 .checks { gap:18px; }
 .switch { display:flex; gap:6px; align-items:center; cursor:pointer; }
-#voiceBody { display:flex; flex-direction:column; gap:8px; }
-#voice.off #voiceBody { opacity:.55; }
-.meterRow, .confRow { display:flex; gap:8px; align-items:center; }
+#voice { gap:6px; padding:8px 12px; }
+#voice.off .meterRow, #voice.off .heard { opacity:.55; }
+.voiceHead { display:flex; align-items:center; gap:10px; }
+.voiceHead #conf { flex:1; }
+.ellipsis { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.meterRow .ellipsis { flex:0 1 150px; }
+.meterRow { display:flex; gap:8px; align-items:center; }
 #meter, #conf { flex:1; height:8px; background:#2a2e34; border-radius:4px; overflow:hidden; }
 #meterFill, #confFill { height:100%; width:0; background:var(--good); transition:width .08s linear; }
 #confFill { background:var(--accent); transition:width .2s; }
@@ -68,3 +72,6 @@ kbd { background:#2a2e34; border:1px solid var(--line); border-bottom-width:2px;
 #syncNote { font-size:12px; min-height:1.2em; }
 #syncNote.ok { color:var(--good); }
 #syncNote.warn { color:var(--warn); }
+
+.checks { gap:14px; }
+#right { gap:8px; }

@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="/control/control.css">
 </head>
 <body>
-<header>
+<header id="banner">
   <h1>Teleprompter</h1>
   <span id="conn" class="pill warn">Connecting…</span>
   <span id="displays" class="pill">0 displays</span>
@@ -76,30 +76,29 @@
         <input id="margin" type="range" min="0" max="30" step="1"></label>
       <label>Reading position <output id="readLineOut"></output>
         <input id="readLine" type="range" min="0.15" max="0.7" step="0.01"></label>
+      <button id="resetSettings" title="Restore the default font, margins, mirror and reading position for an iPad on a tray-style teleprompter">Reset defaults</button>
     </div>
     <div class="row checks">
       <label><input id="mirror" type="checkbox"> Mirror horizontal</label>
       <label><input id="flip" type="checkbox"> Flip vertical</label>
       <label><input id="marker" type="checkbox"> Reading-line marker</label>
-      <button id="resetSettings" title="Restore the defaults for an iPad on a tray-style teleprompter">Reset to rig defaults</button>
     </div>
 
-    <div id="voice" class="card">
-      <div class="bar">
-        <h3>Voice tracking</h3>
+    <div id="voice" class="card off">
+      <div class="voiceHead">
         <label class="switch" title="Shortcut: V"><input id="voiceOn" type="checkbox"> <span>Follow my voice</span></label>
-        <div class="spacer"></div>
+        <div id="conf" title="Confidence"><div id="confFill"></div></div>
+        <span id="confNum" class="muted small">0%</span>
         <span id="voiceStatus" class="pill" title="Voice tracking state (toggle with V)">off</span>
       </div>
-      <div id="voiceBody">
-        <div class="meterRow"><span class="muted">Mic:</span> <span id="micLabel" class="muted">–</span>
-          <div id="meter"><div id="meterFill"></div></div></div>
-        <div class="muted small">Chrome's speech recognizer always uses the system default input. Change it in macOS Sound settings (or Chrome's microphone setting) if the label above is wrong.</div>
-        <div class="confRow"><span class="muted">Confidence</span><div id="conf"><div id="confFill"></div></div><span id="confNum" class="muted">0%</span></div>
-        <div class="heard"><span class="muted">Hearing:</span> <span id="heard">–</span></div>
-        <div class="heard"><span class="muted">You are here:</span> <span id="where">–</span></div>
-        <div id="voiceMsg" class="warn-text"></div>
+      <div class="meterRow">
+        <span class="muted small" title="Chrome's speech recognizer always uses the system default input. If this is the wrong microphone, change it in macOS Sound settings.">Mic ⓘ</span>
+        <span id="micLabel" class="muted small ellipsis">–</span>
+        <div id="meter"><div id="meterFill"></div></div>
       </div>
+      <div class="heard ellipsis"><span class="muted">Hearing:</span> <span id="heard">–</span></div>
+      <div class="heard ellipsis"><span class="muted">You are here:</span> <span id="where">–</span></div>
+      <div id="voiceMsg" class="warn-text small"></div>
     </div>
   </section>
 </main>

@@ -58,3 +58,14 @@ test('hashText is stable and sensitive to changes', () => {
   assert.notEqual(hashText('hello world'), hashText('hello worle'));
   assert.notEqual(hashText(''), hashText(' '));
 });
+
+test('paragraph jumps can land on a custom anchor (centre of the first line)', () => {
+  const p = parseScript(SCRIPT);
+  const anchor = (w) => w + 2; // pretend the first line's centre is 2 words in
+  assert.equal(paragraphJump(p, 0, 1, anchor), 6); // next paragraph starts at 4 -> 6
+  // standing exactly on a paragraph's anchor, back goes to the PREVIOUS paragraph, not the same one
+  assert.equal(paragraphJump(p, 6, -1, anchor), 2);
+  // well into a paragraph, back returns to its anchor
+  assert.equal(paragraphJump(p, 11, -1, anchor), 6);
+  assert.equal(paragraphJump(p, 13, 1, anchor), p.words.length);
+});
