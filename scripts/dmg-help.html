@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>If macOS blocks ScreenCue Prompter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#2a2670; --purple:#7c3aed; --yellow:#facc15; }
+  body { margin:0; font:17px/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; color:#1a1530; background:linear-gradient(#f7f3ff,#e3daf9); min-height:100vh; }
+  main { max-width:680px; margin:0 auto; padding:48px 24px 64px; }
+  h1 { color:var(--ink); font-size:28px; margin:0 0 6px; }
+  p.lead { margin:0 0 28px; color:#4b4590; }
+  ol { padding-left:22px; } li { margin:12px 0; }
+  a.btn { display:inline-block; margin:14px 0 6px; padding:14px 26px; border-radius:12px; background:var(--purple); color:#fff; font-weight:700; text-decoration:none; }
+  a.btn:hover { background:#8b5cf6; }
+  .card { background:rgba(255,255,255,.7); border:1px solid #d9cffa; border-radius:14px; padding:18px 22px; margin:26px 0; }
+  code { display:block; padding:12px 14px; margin:10px 0 0; border-radius:10px; background:#1a1530; color:var(--yellow); font:14px/1.45 ui-monospace, Menlo, monospace; word-break:break-all; user-select:all; }
+  small { color:#4b4590; }
+  kbd { background:#fff; border:1px solid #cbbff0; border-bottom-width:2px; border-radius:5px; padding:0 6px; font:14px ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>macOS blocked ScreenCue Prompter?</h1>
+  <p class="lead">That is normal for apps that are not sold through Apple. You only have to allow it once.</p>
+
+  <div class="card">
+    <strong>Option 1: allow it in System Settings</strong>
+    <ol>
+      <li>Try to open <b>ScreenCue Prompter</b> from Applications. When macOS says it cannot verify it, click <b>Done</b>.</li>
+      <li><a class="btn" href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension">Open Privacy &amp; Security</a><br>
+          <small>Your browser may ask to open System Settings. Choose Open. Or open it yourself: Apple menu &rarr; System Settings &rarr; Privacy &amp; Security.</small></li>
+      <li>Scroll down to <b>Security</b>. Next to &ldquo;ScreenCue Prompter was blocked&rdquo;, click <b>Open Anyway</b>, then enter your Mac password.</li>
+      <li>Open the app again and click <b>Open</b>. You will not see this again, and updates from inside the app never trigger it.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <strong>Option 2: install with one Terminal command (no warning at all)</strong>
+    <p style="margin:8px 0 0">Open <b>Terminal</b> (press <kbd>&#8984;</kbd> <kbd>Space</kbd>, type Terminal), paste this and press Return. It downloads the newest version into Applications and opens it.</p>
+    <code>curl -fsSL https://raw.githubusercontent.com/dleblanc33/teleprompter/main/scripts/install.sh | bash</code>
+  </div>
+
+  <p><small>ScreenCue Prompter also needs Google Chrome. The app tells you if it is missing.</small></p>
+</main>
+</body>
+</html>

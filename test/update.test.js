@@ -292,3 +292,14 @@ test('checkRelease: a rate-limited 403 says so and when to retry', async () => {
   r = await checkRelease('1.0.0', { fetchImpl: async () => ({ ok: false, status: 403, headers: new Map([['x-ratelimit-remaining', '12']]) }) });
   assert.match(r.error, /HTTP 403/);
 });
+
+test('checkRelease prefers the versioned installer over the fixed-name copy', async () => {
+  const base = 'https://github.com/dleblanc33/teleprompter/releases/download/v2.0.0/';
+  const rel = { tag_name: 'v2.0.0', html_url: 'https://github.com/o/r', assets: [
+    { name: 'ScreenCue-Prompter.dmg', browser_download_url: base + 'ScreenCue-Prompter.dmg', digest: 'sha256:' + 'b'.repeat(64) },
+    { name: 'ScreenCue-Prompter-2.0.0-mac-arm64.dmg', browser_download_url: base + 'ScreenCue-Prompter-2.0.0-mac-arm64.dmg', digest: 'sha256:' + 'a'.repeat(64) },
+  ] };
+  const r = await checkRelease('1.0.0', { fetchImpl: async () => ({ ok: true, status: 200, json: async () => rel }) });
+  assert.match(r.assetUrl, /2\.0\.0-mac-arm64\.dmg$/);
+  assert.equal(r.digest, 'a'.repeat(64));
+});

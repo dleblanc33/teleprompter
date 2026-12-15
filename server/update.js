@@ -98,7 +98,9 @@ export async function checkRelease(current, { fetchImpl = fetch, config = releas
   }
   const latest = String(rel.tag_name || '').replace(/^v/i, '');
   if (!latest) return { supported: true, source: 'release', current, error: 'GitHub did not report a version.' };
-  const dmg = (rel.assets || []).find((a) => /\.dmg$/i.test(a.name || '') && typeof a.browser_download_url === 'string' && a.browser_download_url.startsWith(config.assetPrefix));
+  // A release carries the versioned installer plus a fixed-name copy (for the always-latest link); use the versioned one.
+  const dmgs = (rel.assets || []).filter((a) => /\.dmg$/i.test(a.name || '') && typeof a.browser_download_url === 'string' && a.browser_download_url.startsWith(config.assetPrefix));
+  const dmg = dmgs.find((a) => /-\d+\.\d+\.\d+-/.test(a.name)) || dmgs[0];
   const page = typeof rel.html_url === 'string' && rel.html_url.startsWith('https://github.com/') ? rel.html_url : null;
   const digest = /^sha256:([0-9a-f]{64})$/i.exec(dmg?.digest || '')?.[1]?.toLowerCase() || null;
   return {
