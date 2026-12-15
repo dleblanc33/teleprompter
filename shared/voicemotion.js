@@ -10,7 +10,7 @@
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 export class VoiceMotion {
-  constructor({ baseWpm = 140, minLead = 2, maxExtra = 4, latencySec = 0.7, holdMs = 1200 } = {}) {
+  constructor({ baseWpm = 140, minLead = 2, maxExtra = 4, latencySec = 0.5, holdMs = 800 } = {}) {
     this.baseWpm = baseWpm;
     this.minLead = minLead;
     this.maxExtra = maxExtra;

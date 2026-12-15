@@ -83,7 +83,7 @@ Turn on **Follow my voice** (Chrome only; uses the Web Speech API, which sends a
 
 - It matches what it hears against a window just ahead of your position, tolerating skipped words, small wording changes and short ad-libs.
 - Small moves are cheap; big jumps need strong evidence (several matching content words). Single common words never move it.
-- The recognizer reports your position a moment after you speak, so the prompter aims a few words ahead of the reported word and keeps scrolling at your measured pace between reports, then smoothly corrects at the next one. If you pause (no reports for about a second) it stops and holds still. If you go off script it waits, widening its search the longer you are away, and catches up when you return to the script.
+- The recognizer reports your position a moment after you speak, so the prompter aims a few words ahead of the reported word and keeps scrolling at your measured pace between reports, then smoothly corrects at the next one. If you pause (no reports for about 0.8 seconds) it stops and holds still. If you go off script it waits, widening its search the longer you are away, and catches up when you return to the script.
 - The controller shows what it hears, where it thinks you are (highlighted word), a confidence meter and the recognizer state. If Chrome's recognizer stops on its own, it restarts automatically.
 - **Manual controls always win.** Play/pause, speed, top, paragraph jumps and clicking the progress bar turn voice tracking off immediately and take over from the current spot. Turn it back on any time (switch or `V`) and it resumes from where you are.
 
