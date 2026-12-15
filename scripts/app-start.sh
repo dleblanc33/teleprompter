@@ -35,12 +35,14 @@ fi
 [ -d node_modules ] || { echo "ERROR dependencies are missing. Run npm install in the project folder"; exit 1; }
 
 # Supervisor loop: exit code 75 means "restart me" (the in-app update button asks for it).
+NODE_DIR="$(cd "$(dirname "$NODE")" && pwd)"
 nohup bash -c '
+  export PATH="$2:/opt/homebrew/bin:/usr/local/bin:$PATH"
   while true; do
     TP_SUPERVISED=1 PORT="$0" HTTPS_PORT=$(($0 + 443)) "$1" server/index.js
     [ $? -eq 75 ] || break
   done
-' "$PORT" "$NODE" >>"$LOG" 2>&1 &
+' "$PORT" "$NODE" "$NODE_DIR" >>"$LOG" 2>&1 &
 echo $! > "$PIDFILE"
 caffeinate -i -w $! >/dev/null 2>&1 &   # keep the Mac awake while the server runs
 

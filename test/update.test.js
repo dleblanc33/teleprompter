@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { checkUpdates, applyUpdate, isCheckout, isLocalControlRequest } from '../server/update.js';
+import { checkUpdates, applyUpdate, isCheckout, isLocalControlRequest, dependenciesChanged, findNpm } from '../server/update.js';
 import { startServers } from '../server/index.js';
 
 const g = (cwd, ...args) =>
@@ -90,4 +90,37 @@ test('HTTP endpoints refuse requests without the custom header', async (t) => {
   assert.equal((await fetch(base + '/api/update/check')).status, 403);
   const info = await (await fetch(base + '/api/info')).json();
   assert.equal(typeof info.canUpdate, 'boolean');
+});
+
+test('dependenciesChanged ignores version bumps and lock churn, notices real dependency changes', async () => {
+  const { work, clone } = setup();
+  const pkg = (o) => fs.writeFileSync(path.join(work, 'package.json'), JSON.stringify(o));
+  const commit = (m) => { g(work, 'add', '-A'); g(work, 'commit', '-qm', m); g(work, 'push', '-q'); };
+  pkg({ name: 'x', version: '1.0.0', dependencies: { ws: '^8' } }); commit('base');
+  const a = g(work, 'rev-parse', 'HEAD').trim();
+  pkg({ name: 'x', version: '1.1.0', dependencies: { ws: '^8' }, scripts: { t: 'x' } }); commit('bump');
+  const b = g(work, 'rev-parse', 'HEAD').trim();
+  pkg({ name: 'x', version: '1.1.0', dependencies: { ws: '^8', other: '^1' } }); commit('dep');
+  const c = g(work, 'rev-parse', 'HEAD').trim();
+  g(clone, 'pull', '-q');
+  assert.equal(await dependenciesChanged(clone, a, b), false, 'version bump only');
+  assert.equal(await dependenciesChanged(clone, b, c), true, 'new dependency');
+  assert.equal(await dependenciesChanged(clone, a, c), true);
+  assert.equal(await dependenciesChanged(clone, a, 'nonexistent'), true, 'unreadable => assume changed');
+});
+
+test('a version bump update does not try to run npm at all', async () => {
+  const { work, clone } = setup();
+  fs.writeFileSync(path.join(work, 'package.json'), JSON.stringify({ name: 'x', version: '1.0.0', dependencies: { ws: '^8' } }));
+  g(work, 'add', '-A'); g(work, 'commit', '-qm', 'pkg'); g(work, 'push', '-q'); g(clone, 'pull', '-q');
+  fs.writeFileSync(path.join(work, 'package.json'), JSON.stringify({ name: 'x', version: '1.0.1', dependencies: { ws: '^8' } }));
+  g(work, 'commit', '-qam', 'bump'); g(work, 'push', '-q');
+  const saved = process.env.PATH;
+  process.env.PATH = '/usr/bin:/bin'; // no npm on this PATH: it must not matter
+  try {
+    const r = await applyUpdate(clone);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.depsChanged, false);
+  } finally { process.env.PATH = saved; }
+  assert.equal(typeof findNpm(), 'string');
 });

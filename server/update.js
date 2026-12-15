@@ -3,6 +3,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
+import path from 'node:path';
 
 const run = promisify(execFile);
 const msg = (e) => String(e.stderr || e.stdout || e.message || e).trim().split('\n').slice(-3).join(' ');
@@ -49,6 +50,29 @@ export async function checkUpdates(root) {
   return { supported: true, branch, ahead, behind, dirty, summary };
 }
 
+/** Did the runtime `dependencies` in package.json change between two commits? (A version bump alone does not count.) */
+export async function dependenciesChanged(root, before, after) {
+  const deps = async (rev) => {
+    try {
+      const pkg = JSON.parse((await git(root, ['show', `${rev}:package.json`])).stdout);
+      return JSON.stringify(Object.entries(pkg.dependencies || {}).sort());
+    } catch {
+      return null;
+    }
+  };
+  const [a, b] = await Promise.all([deps(before), deps(after)]);
+  return a !== b;
+}
+
+/** npm lives next to node in a normal install, but a Dock app starts us with a minimal PATH. */
+export function findNpm() {
+  const bin = path.dirname(process.execPath);
+  for (const c of [path.join(bin, 'npm'), '/opt/homebrew/bin/npm', '/usr/local/bin/npm']) {
+    if (fs.existsSync(c)) return c;
+  }
+  return 'npm';
+}
+
 /** Fast-forward pull; reinstall dependencies only if they changed. */
 export async function applyUpdate(root) {
   if (!(await isCheckout(root))) return { ok: false, error: 'Not a git checkout.' };
@@ -61,12 +85,20 @@ export async function applyUpdate(root) {
   const after = (await git(root, ['rev-parse', 'HEAD'])).stdout.trim();
   if (before === after) return { ok: true, changed: false, restartNeeded: false };
   const files = (await git(root, ['diff', '--name-only', before, after])).stdout.trim().split('\n');
-  const depsChanged = files.some((f) => f === 'package.json' || f === 'package-lock.json');
+  const depsChanged = await dependenciesChanged(root, before, after);
   if (depsChanged) {
     try {
-      await run('npm', ['install', '--omit=dev', '--no-audit', '--no-fund'], { cwd: root, timeout: 180_000 });
+      const bin = path.dirname(process.execPath);
+      await run(findNpm(), ['install', '--omit=dev', '--no-audit', '--no-fund'], {
+        cwd: root,
+        timeout: 180_000,
+        env: { ...process.env, PATH: `${bin}:/opt/homebrew/bin:/usr/local/bin:${process.env.PATH || '/usr/bin:/bin'}` },
+      });
     } catch (e) {
-      return { ok: false, error: `Updated files, but installing dependencies failed: ${msg(e)}` };
+      return {
+        ok: false,
+        error: `The new files are installed, but this update needs new libraries and npm could not install them (${msg(e)}). Open a terminal in the Teleprompter folder, run "npm install", then restart the app.`,
+      };
     }
   }
   // Pages under public/ are served fresh; anything else the server has already loaded.
