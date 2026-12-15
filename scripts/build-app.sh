@@ -1,0 +1,26 @@
+#!/bin/bash
+# Builds Teleprompter.app (macOS) in the project folder. Run: bash scripts/build-app.sh
+# The app must stay in the project folder (it finds the server next to itself); drag it to the Dock.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+OUT="${1:-Teleprompter.app}"
+rm -rf "$OUT"
+osacompile -s -o "$OUT" scripts/Teleprompter.applescript
+
+# icon: build an .icns from the 512px PNG
+ICONSET="$(mktemp -d)/AppIcon.iconset"
+mkdir -p "$ICONSET"
+SRC=public/icons/icon-512.png
+for s in 16 32 128 256 512; do
+  sips -z $s $s "$SRC" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s*2)) $((s*2)) "$SRC" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$OUT/Contents/Resources/applet.icns"
+
+PLIST="$OUT/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleName Teleprompter" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleName string Teleprompter" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Teleprompter" "$PLIST" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier local.teleprompter.app" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string local.teleprompter.app" "$PLIST"
+touch "$OUT"
+codesign -s - --force --deep "$OUT" >/dev/null 2>&1 || true
+echo "Built $OUT"

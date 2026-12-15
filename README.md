@@ -69,6 +69,16 @@ In Safari: Share → **Add to Home Screen**. The icon opens the display full scr
 | Reading-line marker | Subtle arrow and line at the reading position (off by default) |
 | Preview | Exactly what the iPad shows; the bar underneath is your place in the script (click to jump) |
 
+### Dock app (macOS)
+
+`Teleprompter.app` starts the server and opens the controller in its own Chrome window (no tabs or address bar). Quitting the app stops the server. Build it once in the project folder with:
+
+```bash
+bash scripts/build-app.sh
+```
+
+Then drag `Teleprompter.app` to the Dock. Keep it inside the project folder, because it finds the server next to itself. The zip package already includes a built copy. The first time, right-click it and choose Open. If the project is in Documents, macOS asks once to let the app access the Documents folder; allow it. If a server is already running (for example from `npm start`), the app reuses it and leaves it running when you quit. Chrome keeps this window's saved data per address, so the first launch may show a new room code; scan the QR code again. Problems are logged in `~/Library/Logs/Teleprompter.log`.
+
 ### Saved scripts
 
 Press **Scripts ▾** above the script box. Type a name and press **Save** to keep the current script. **Save as new** keeps the original and saves a copy. The list shows each saved script with **Open** and **Delete**. A dot (•) after the script's name means it has unsaved changes. `Cmd/Ctrl+S` saves too. Saved scripts live on the computer running the server, in `~/Library/Application Support/Teleprompter/scripts` on a Mac (`%APPDATA%\Teleprompter` on Windows, `~/.teleprompter` elsewhere; set `TP_DATA_DIR` to change it). That folder is outside the project, so updating or replacing the app never touches your scripts. They are only available from the controller on that same computer. To move them to another computer, copy that folder.

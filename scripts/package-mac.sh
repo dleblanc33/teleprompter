@@ -24,6 +24,9 @@ cp "$WORK/node-$NODE_VERSION-$ARCH/bin/node" "$STAGE/runtime/node"
 
 cp -R server shared public package.json package-lock.json Teleprompter.command Enable-Updates.command "$STAGE/"
 cp README.md "$STAGE/README.md"
+mkdir -p "$STAGE/scripts"
+cp scripts/app-start.sh scripts/app-stop.sh "$STAGE/scripts/"
+bash scripts/build-app.sh "$STAGE/Teleprompter.app" >/dev/null
 (cd "$STAGE" && npm ci --omit=dev --silent)
 VERSION=$(node -p "require('./package.json').version")
 COMMIT=$(git describe --always --dirty 2>/dev/null || echo "")
@@ -35,6 +38,9 @@ Teleprompter (Apple Silicon Macs)
 1. Unzip this folder anywhere (Desktop or Documents is fine).
 2. Right-click "Teleprompter.command" > Open > Open.  (Only needed the first time.)
 3. Chrome opens the controller. Scan the QR code with the iPad camera.
+
+Or use "Teleprompter.app" in this folder instead (right-click > Open the first time): it starts the server and
+opens the controller in its own Chrome window. Drag it to the Dock. Keep it in this folder.
 
 To get updates from GitHub (instead of receiving a new zip): double-click "Enable-Updates.command" once
 (right-click > Open the first time). You need access to the private repository. After that, use the
