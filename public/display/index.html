@@ -44,6 +44,13 @@
     font: 600 26px ui-monospace, Menlo, monospace; letter-spacing: 4px; text-transform: uppercase;
     width: 6.5em; text-align: center; background: #111; color: #fff; border: 1px solid #444; border-radius: 10px; padding: 8px;
   }
+  /* Shown only while the page is not full screen (e.g. after a swipe from the top brought the bars back). */
+  #fs {
+    position: fixed; left: 50%; bottom: max(env(safe-area-inset-bottom), 16px); transform: translateX(-50%); z-index: 8; display: none;
+    font: 600 22px -apple-system, Helvetica, Arial, sans-serif; color: #fff; background: rgba(60,60,60,.85);
+    border: 1px solid #777; border-radius: 14px; padding: 14px 30px; touch-action: manipulation; cursor: pointer;
+  }
+  #fs.show { display: block; }
   #state { font: 18px -apple-system, Helvetica, Arial, sans-serif; color: #888; min-height: 1.3em; }
   #state.ok { color: #6c6; }
 </style>
@@ -51,6 +58,7 @@
 <body>
 <div id="stage"></div>
 <div id="topMask"></div>
+<button id="fs" type="button">Go full screen</button>
 <div id="start">
   <div id="roomRow"><label for="room">Room code</label><input id="room" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
   <button id="go" type="button">Tap to start</button>

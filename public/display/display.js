@@ -136,6 +136,20 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+// A "Go full screen" button, only while the page is not full screen. A swipe from the top edge
+// brings Safari's bars back and drops full screen; entering it again needs a tap (a user gesture).
+const canFullscreen = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen || document.documentElement.webkitRequestFullScreen);
+const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+function updateFsButton() {
+  $('fs').classList.toggle('show', started && canFullscreen() && !isFullscreen());
+}
+$('fs').addEventListener('click', async () => {
+  await enterFullscreen();
+  prompter.resize();
+  updateFsButton();
+});
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange', 'resize']) window.addEventListener(ev, () => setTimeout(updateFsButton, 100));
+
 $('go').addEventListener('click', async () => {
   started = true;
   $('start').classList.add('hidden');
@@ -143,6 +157,7 @@ $('go').addEventListener('click', async () => {
   await requestWake();
   prompter.resize();
   reportInfo();
+  updateFsButton();
 });
 
 // --- Touch scrolling: drag the text with a finger; the controller follows and takes over -----
