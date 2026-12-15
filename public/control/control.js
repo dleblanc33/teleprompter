@@ -584,10 +584,20 @@ const updMsg = (t) => { $('updateMsg').textContent = t; };
 
 $('checkUpdate').addEventListener('click', async () => {
   $('applyUpdate').hidden = true;
+  $('releaseLink').hidden = true;
   updMsg('Checking…');
   try {
     const r = await postJson('/api/update/check');
-    if (!r.supported) return updMsg('This copy came from a zip, so it cannot pull from git yet. Double-click Enable-Updates.command in this folder once to switch it to git updates.');
+    if (r.source === 'release') {
+      if (r.error) return updMsg(r.error);
+      if (!r.newer) return updMsg(`You have the latest version (v${r.current}).`);
+      updMsg(`Version ${r.latest} is available (you have ${r.current}). Download it, open it, and drag Teleprompter onto Applications again. Quit the app first.`);
+      const a = $('releaseLink');
+      a.href = r.url;
+      a.hidden = false;
+      return;
+    }
+    if (!r.supported) return updMsg('This copy cannot update itself.');
     if (r.error) return updMsg(r.error);
     if (r.behind > 0) {
       if (r.dirty) return updMsg(`${r.behind} update(s) available, but you have uncommitted changes in this folder. Commit or discard them first.`);

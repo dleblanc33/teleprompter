@@ -165,3 +165,32 @@ test('no Dock app in the folder: nothing is rebuilt', async () => {
   assert.equal(r.appRebuilt, false);
   assert.equal(fs.existsSync(path.join(clone, 'built.txt')), false);
 });
+
+import { checkRelease, isNewerVersion } from '../server/update.js';
+
+test('isNewerVersion compares x.y.z numerically', () => {
+  assert.equal(isNewerVersion('1.10.0', '1.9.2'), true);
+  assert.equal(isNewerVersion('v1.9.2', '1.9.2'), false);
+  assert.equal(isNewerVersion('1.9.1', '1.9.2'), false);
+  assert.equal(isNewerVersion('2.0.0', '1.99.99'), true);
+});
+
+test('checkRelease: newer release gives the DMG link; same or no release says up to date; errors are reported', async () => {
+  const rel = { tag_name: 'v1.10.0', name: 'Big one', html_url: 'https://github.com/o/r/releases/tag/v1.10.0', assets: [{ name: 'Teleprompter-1.10.0-mac-arm64.dmg', browser_download_url: 'https://github.com/o/r/releases/download/v1.10.0/x.dmg' }] };
+  const ok = (body, status = 200) => async () => ({ ok: status < 400, status, json: async () => body });
+  let r = await checkRelease('1.9.2', { fetchImpl: ok(rel) });
+  assert.equal(r.newer, true);
+  assert.equal(r.latest, '1.10.0');
+  assert.match(r.url, /\.dmg$/);
+  r = await checkRelease('1.10.0', { fetchImpl: ok(rel) });
+  assert.equal(r.newer, false);
+  r = await checkRelease('1.9.2', { fetchImpl: ok({}, 404) });
+  assert.equal(r.newer, false);
+  r = await checkRelease('1.9.2', { fetchImpl: ok({}, 500) });
+  assert.match(r.error, /HTTP 500/);
+  r = await checkRelease('1.9.2', { fetchImpl: async () => { throw new Error('offline'); } });
+  assert.match(r.error, /offline/);
+  // a link that is not on github.com is never offered
+  r = await checkRelease('1.9.2', { fetchImpl: ok({ tag_name: 'v2.0.0', html_url: 'https://evil.example/x', assets: [] }) });
+  assert.equal(r.url, null);
+});

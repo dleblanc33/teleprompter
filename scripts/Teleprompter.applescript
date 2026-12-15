@@ -6,8 +6,14 @@ property thePort : ""
 property chromePath : "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 property lastLaunchEpoch : 0
 
+-- Where the server files are: inside the app itself (DMG install) or next to it (project folder / zip).
 on projectDir()
 	set appPath to POSIX path of (path to me)
+	set bundled to appPath & "Contents/Resources/teleprompter"
+	try
+		do shell script "test -f " & quoted form of (bundled & "/server/index.js")
+		return bundled
+	end try
 	return do shell script "dirname " & quoted form of appPath
 end projectDir
 
@@ -90,8 +96,51 @@ on openWindow()
 	end try
 end openWindow
 
+-- Look for Chrome in the usual places (the app window needs it).
+on findChrome()
+	repeat with c in {"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", (POSIX path of (path to home folder)) & "Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
+		try
+			do shell script "test -x " & quoted form of (c as text)
+			set my chromePath to (c as text)
+			return true
+		end try
+	end repeat
+	return false
+end findChrome
+
+-- First launch only: say what macOS is about to ask for, and why.
+on welcome()
+	set marker to (POSIX path of (path to home folder)) & "Library/Application Support/Teleprompter/welcome-done"
+	try
+		do shell script "test -f " & quoted form of marker
+		return
+	end try
+	set msg to "Teleprompter opens in its own Chrome window on this Mac and shows a QR code, so your iPad can join over Wi-Fi (both on the same network)." & return & return & "macOS may ask you for a few things. Here is what each one is for:" & return & return & "• \"Teleprompter wants to control Google Chrome\": click OK. It only lets the app bring its window forward and close it when you quit." & return & return & "• \"Do you want node to accept incoming network connections?\": click Allow. Without it the iPad cannot connect." & return & return & "• Chrome asking to use the microphone: click Allow. It is only used by \"Follow my voice\"."
+	set r to display dialog msg with title "Welcome to Teleprompter" buttons {"Quit", "Continue"} default button "Continue" with icon note
+	if button returned of r is "Quit" then
+		quit
+		error number -128
+	end if
+	try
+		do shell script "mkdir -p \"$(dirname " & quoted form of marker & ")\" && touch " & quoted form of marker
+	end try
+end welcome
+
 on run
 	my logLine("starting")
+	-- Opened straight from the disk image? It has to be copied to Applications first.
+	if (POSIX path of (path to me)) starts with "/Volumes/" then
+		display dialog "Please drag Teleprompter into the Applications folder first, then open it from there." & return & return & "(It cannot run from the disk image.)" with title "Teleprompter" buttons {"OK"} default button "OK" with icon caution
+		quit
+		return
+	end if
+	if not my findChrome() then
+		set r to display dialog "Teleprompter needs Google Chrome, which is not installed on this Mac." with title "Teleprompter" buttons {"Quit", "Get Chrome"} default button "Get Chrome" with icon caution
+		if button returned of r is "Get Chrome" then do shell script "open https://www.google.com/chrome/"
+		quit
+		return
+	end if
+	my welcome()
 	set dir to projectDir()
 	try
 		set res to do shell script "bash " & quoted form of (dir & "/scripts/app-start.sh")

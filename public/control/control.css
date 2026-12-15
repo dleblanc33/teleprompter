@@ -14,6 +14,8 @@ h2, h3 { margin:0; font-size:13px; text-transform:uppercase; letter-spacing:.06e
 button, .btn, select, input[type=text], input:not([type]) { font:inherit; color:var(--text); background:#2a2e34; border:1px solid var(--line); border-radius:8px; padding:7px 12px; cursor:pointer; }
 button:hover, .btn:hover { background:#343a42; }
 button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; min-width:96px; }
+button.primary, a.btn.primary { text-decoration:none; }
+a.btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
 button.primary.playing { background:#c2410c; border-color:#c2410c; }
 .room input { width:7em; text-align:center; font:600 15px ui-monospace, Menlo, monospace; letter-spacing:3px; text-transform:uppercase; cursor:text; }
 main { display:grid; grid-template-columns: minmax(320px, 1fr) minmax(420px, 520px); gap:16px; padding:16px; height:calc(100vh - 54px); }

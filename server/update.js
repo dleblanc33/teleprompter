@@ -50,6 +50,47 @@ export async function checkUpdates(root) {
   return { supported: true, branch, ahead, behind, dirty, summary };
 }
 
+export const RELEASES_URL = 'https://api.github.com/repos/dleblanc33/teleprompter/releases/latest';
+
+/** Is version `a` newer than `b`? Plain x.y.z comparison (a leading "v" is ignored). */
+export function isNewerVersion(a, b) {
+  const p = (v) => String(v).replace(/^v/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+  const [x, y] = [p(a), p(b)];
+  for (let i = 0; i < 3; i++) {
+    if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  }
+  return false;
+}
+
+/**
+ * For copies that are not git checkouts (the DMG and zip): look at the public GitHub releases page.
+ * Nothing about this computer or the user is sent; it is an anonymous read of public data.
+ */
+export async function checkRelease(current, { fetchImpl = fetch, url = RELEASES_URL } = {}) {
+  let rel;
+  try {
+    const res = await fetchImpl(url, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'teleprompter-update-check' }, signal: AbortSignal.timeout(15_000) });
+    if (res.status === 404) return { supported: true, source: 'release', current, latest: current, newer: false };
+    if (!res.ok) return { supported: true, source: 'release', current, error: `Could not reach GitHub (HTTP ${res.status}).` };
+    rel = await res.json();
+  } catch (e) {
+    return { supported: true, source: 'release', current, error: `Could not reach GitHub: ${e.message || e}` };
+  }
+  const latest = String(rel.tag_name || '').replace(/^v/i, '');
+  if (!latest) return { supported: true, source: 'release', current, error: 'GitHub did not report a version.' };
+  const dmg = (rel.assets || []).find((a) => /\.dmg$/i.test(a.name || ''));
+  const link = (u) => (typeof u === 'string' && u.startsWith('https://github.com/') ? u : null);
+  return {
+    supported: true,
+    source: 'release',
+    current,
+    latest,
+    newer: isNewerVersion(latest, current),
+    url: link(dmg?.browser_download_url) || link(rel.html_url),
+    notes: String(rel.name || '').slice(0, 200),
+  };
+}
+
 /** Did the runtime `dependencies` in package.json change between two commits? (A version bump alone does not count.) */
 export async function dependenciesChanged(root, before, after) {
   const deps = async (rev) => {
