@@ -41,6 +41,22 @@ export class VoiceFollower {
     this.tracker.setPos(tokenPos, Date.now());
   }
 
+  /**
+   * Start over from tokenPos: a brand-new tracker (no confidence, no history) and a fresh recognizer
+   * session, so words spoken before the reset can never pull the position back to where it was.
+   */
+  reset(tokenPos) {
+    this.tracker = new Tracker(this.tracker.norms, this.tracker.opts);
+    this.tracker.setPos(tokenPos, Date.now());
+    this.heardText = '';
+    this.lastResultAt = 0;
+    if (this.on && this.rec) {
+      this._resetting = true; // onend should restart quietly, not count as a recognizer restart
+      try { this.rec.abort(); } catch { this._resetting = false; }
+    }
+    this._emitStatus(this.tracker.tick(Date.now()));
+  }
+
   start(tokenPos, lang) {
     if (!SR || this.on) return;
     this.on = true;
@@ -82,7 +98,8 @@ export class VoiceFollower {
     // Chrome ends sessions on its own (silence, ~60s limits, network blips): restart.
     rec.onend = () => {
       if (!this.on) return;
-      this.restarts++;
+      if (this._resetting) this._resetting = false;
+      else this.restarts++;
       const delay = Math.min(2000, 150 + this.errorCount * 250);
       this._restartTimer = setTimeout(() => this._spawn(), delay);
     };
