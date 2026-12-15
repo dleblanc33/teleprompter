@@ -83,6 +83,7 @@ conn
 // The iPad reports exactly where it broke each line; the preview reuses those breaks so the
 // two always wrap identically (fonts and engines differ slightly between devices).
 let layoutMsg = null;
+let mismatchSince = 0;
 function applyLayout() {
   prompter.setForcedBreaks(layoutMsg && layoutMsg.sig === prompter.layoutSig() ? layoutMsg.starts : null);
 }
@@ -448,6 +449,19 @@ function tick() {
   const mm = Math.floor(left / 60);
   const ss = String(Math.floor(left % 60)).padStart(2, '0');
   $('posInfo').textContent = `word ${Math.min(n, Math.floor(pos) + 1)} / ${n} · paragraph ${n ? para : 0} / ${parsed.paragraphs.length} · ${mm}:${ss} left at ${wpm} wpm`;
+  // Is the preview wrapping exactly like the iPad? Say so, or say why not.
+  const note = $('syncNote');
+  if (!displays.length) { note.textContent = ''; mismatchSince = 0; }
+  else if (prompter.forced) { note.textContent = '✓ Preview line breaks match the iPad'; note.className = 'ok'; mismatchSince = 0; }
+  else {
+    if (!mismatchSince) mismatchSince = Date.now();
+    if (Date.now() - mismatchSince > 2500) {
+      note.className = 'warn';
+      note.textContent = layoutMsg
+        ? 'Waiting for the iPad to report its new layout…'
+        : 'The iPad has not reported its layout, so the preview may wrap differently. Refresh the iPad page to load the latest version.';
+    }
+  }
   if (model.playing && pos >= n - 0.01) sendPlayback({ playing: false, pos: n }); // end of script
   if (voiceOn) renderWhere(wordForToken(parsed, voice.tracker.pos));
 }
