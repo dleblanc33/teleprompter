@@ -19,6 +19,11 @@ export class VoiceFollower {
     this.restarts = 0;
     this.errorCount = 0;
     this.heardText = '';
+    this.resultCount = 0; // diagnostics
+    this.lastResultAt = 0;
+    this.level = 0;
+    this.peak = 0; // loudest mic level in the last few seconds
+    this._peakAt = 0;
     this._timer = null;
     this._restartTimer = null;
   }
@@ -41,6 +46,8 @@ export class VoiceFollower {
     this.on = true;
     this.lang = lang || navigator.language || 'en-US';
     this.restarts = 0;
+    this.resultCount = 0;
+    this.lastResultAt = 0;
     this.errorCount = 0;
     this.error = null;
     this.tracker.setPos(tokenPos, Date.now());
@@ -102,6 +109,8 @@ export class VoiceFollower {
   }
 
   _onResult(e) {
+    this.resultCount++;
+    this.lastResultAt = Date.now();
     this.errorCount = 0;
     this.error = null;
     // Newest ~24 words across the latest results (finals + the live interim).
@@ -130,6 +139,9 @@ export class VoiceFollower {
       heard: this.heardText,
       restarts: this.restarts,
       error: this.error,
+      results: this.resultCount,
+      lastResultAt: this.lastResultAt,
+      peak: this.peak,
     });
   }
 
@@ -149,7 +161,11 @@ export class VoiceFollower {
         an.getByteTimeDomainData(buf);
         let s = 0;
         for (const v of buf) s += (v - 128) * (v - 128);
-        this.cb.onLevel?.(Math.min(1, Math.sqrt(s / buf.length) / 40));
+        const lvl = Math.min(1, Math.sqrt(s / buf.length) / 40);
+        this.level = lvl;
+        const now = Date.now();
+        if (lvl >= this.peak || now - this._peakAt > 3000) { this.peak = lvl; this._peakAt = now; }
+        this.cb.onLevel?.(lvl);
       }, 80);
       if (!this.on) this._stopMeter();
     } catch {

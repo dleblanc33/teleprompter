@@ -437,6 +437,7 @@ function setVoice(on, message = '') {
     $('heard').textContent = '–';
     $('where').textContent = '–';
     $('micLabel').textContent = '–';
+    $('voiceStats').textContent = '';
   }
 }
 $('voiceOn').addEventListener('change', (e) => setVoice(e.target.checked));
@@ -453,7 +454,17 @@ const STATUS = {
   'off-script': ['off script, waiting', 'warn'],
   error: ['error', 'bad'],
 };
+function renderStats(s) {
+  const el = $('voiceStats');
+  if (!voiceOn) { el.textContent = ''; return; }
+  const loud = Math.round((s.peak || 0) * 100);
+  const ago = s.lastResultAt ? ((Date.now() - s.lastResultAt) / 1000).toFixed(1) + 's ago' : 'none yet';
+  const vis = document.visibilityState === 'visible' ? (document.hasFocus() ? 'focused' : 'visible, not focused') : 'HIDDEN';
+  el.textContent = `Mic peak ${loud}% · results ${s.results ?? 0} (last ${ago}) · restarts ${s.restarts ?? 0} · window ${vis}`;
+}
+
 function renderVoice(s) {
+  renderStats(s);
   const [text, cls] = STATUS[s.status] || ['…', ''];
   const el = $('voiceStatus');
   el.textContent = text;
