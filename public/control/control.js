@@ -317,9 +317,9 @@ function setWpm(v) {
 function jumpTop() {
   cancelCountdown();
   if (voiceOn) {
-    // Going back to the top keeps voice tracking on: re-anchor the tracker at the top and hold there
-    // until the next words are recognized.
-    voice.setPos(tokenIndexForWord(parsed, 0));
+    // Going back to the top keeps voice tracking on, but starts it over: a fresh tracker and recognizer
+    // session at the beginning, holding there until the next words are recognized.
+    voice.reset(tokenIndexForWord(parsed, 0));
     motion.reset();
     motion.baseWpm = wpm;
     sendPlayback({ playing: false, pos: 0, ease: 450 });
