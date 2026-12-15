@@ -194,6 +194,35 @@ const endDrag = () => {
 document.addEventListener('touchend', endDrag);
 document.addEventListener('touchcancel', endDrag);
 
+// --- Pinch: two fingers together leave full screen, apart enter it (the button still works too) -----
+// The change happens when the last finger lifts: entering full screen needs a user gesture, and touchend counts as one.
+let pinch = null;
+const touchDist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+document.addEventListener('touchstart', (e) => {
+  if (!started || e.touches.length !== 2) return;
+  const d0 = touchDist(e.touches);
+  pinch = d0 > 40 ? { d0, result: null } : null; // fingers almost touching: too small to judge
+}, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  if (!pinch || e.touches.length !== 2) return;
+  const r = touchDist(e.touches) / pinch.d0;
+  pinch.result = r < 0.6 ? 'in' : r > 1.6 ? 'out' : null; // a clear pinch, so a stray two-finger touch does nothing
+}, { passive: true });
+document.addEventListener('touchend', async (e) => {
+  if (!pinch || e.touches.length > 0) return;
+  const { result } = pinch;
+  pinch = null;
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  if (result === 'in' && fsEl) {
+    try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch { /* ignore */ }
+  } else if (result === 'out' && canFullscreen() && !isFullscreen()) {
+    await enterFullscreen();
+  } else return;
+  prompter.resize();
+  updateFsButton();
+});
+document.addEventListener('touchcancel', () => { pinch = null; });
+
 // Never let the page scroll, zoom or bounce.
 for (const ev of ['touchmove', 'gesturestart', 'gesturechange', 'wheel']) {
   document.addEventListener(ev, (e) => { if (started) e.preventDefault(); }, { passive: false });
