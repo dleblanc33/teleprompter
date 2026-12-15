@@ -3,24 +3,12 @@
 # runs on Apple Silicon Macs with no installs. Usage: bash scripts/package-mac.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-NODE_VERSION="${NODE_VERSION:-v24.19.0}"
-ARCH=darwin-arm64
-BASE="https://nodejs.org/dist/$NODE_VERSION"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-echo "Downloading Node $NODE_VERSION ($ARCH)..."
-curl -fsSL "$BASE/node-$NODE_VERSION-$ARCH.tar.gz" -o "$WORK/node.tgz"
-curl -fsSL "$BASE/SHASUMS256.txt" -o "$WORK/SHASUMS256.txt"
-EXPECTED=$(grep " node-$NODE_VERSION-$ARCH.tar.gz\$" "$WORK/SHASUMS256.txt" | cut -d' ' -f1)
-ACTUAL=$(shasum -a 256 "$WORK/node.tgz" | cut -d' ' -f1)
-[ -n "$EXPECTED" ] && [ "$EXPECTED" = "$ACTUAL" ] || { echo "Checksum mismatch, aborting."; exit 1; }
-echo "Checksum OK."
-
 STAGE="$WORK/Teleprompter"
 mkdir -p "$STAGE/runtime"
-tar -xzf "$WORK/node.tgz" -C "$WORK" "node-$NODE_VERSION-$ARCH/bin/node"
-cp "$WORK/node-$NODE_VERSION-$ARCH/bin/node" "$STAGE/runtime/node"
+bash scripts/fetch-node.sh "$STAGE/runtime/node"
 
 cp -R server shared public package.json package-lock.json Teleprompter.command Enable-Updates.command "$STAGE/"
 cp README.md "$STAGE/README.md"

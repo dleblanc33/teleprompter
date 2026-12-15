@@ -81,6 +81,12 @@ Then drag `Teleprompter.app` to the Dock. Keep it inside the project folder, bec
 
 **Changing the icon:** replace `public/icons/app-icon-1024.png` with your own 1024×1024 PNG (leave a margin around the artwork, as macOS icons do), then run `bash scripts/build-app.sh`. The Dock may keep showing the old icon until you re-add the app or restart the Dock. `npm run icons` redraws the built-in design, and also refreshes the iPad Home Screen and web icons.
 
+### Share it as a disk image (DMG)
+
+`bash scripts/package-dmg.sh` builds `dist/Teleprompter-<version>-mac-arm64.dmg` for Apple Silicon Macs. It holds one self-contained `Teleprompter.app` (the server, Node and libraries are inside it, so there is nothing else to install except Google Chrome) and an Applications shortcut, with the install steps drawn on the window. Whoever receives it drags the app to Applications and opens it. Because the app is not signed with an Apple Developer ID, macOS asks them to right-click it and choose Open the first time. On first launch the app explains each macOS question before it appears (control Chrome, accept network connections, microphone) and checks that Chrome is installed. Laying out the disk image window uses Finder, so macOS asks the person building it to allow that once.
+
+Copies installed from a DMG or zip are not git checkouts, so "Check for updates" looks at this repository's public **Releases** page and offers a download link when a newer version is published (create a release with `gh release create vX.Y.Z dist/*.dmg`). Nothing about the user or the computer is sent.
+
 ### Saved scripts
 
 Press **Scripts ▾** above the script box. Type a name and press **Save** to keep the current script. **Save as new** keeps the original and saves a copy. The list shows each saved script with **Open** and **Delete**. A dot (•) after the script's name means it has unsaved changes. `Cmd/Ctrl+S` saves too. Saved scripts live on the computer running the server, in `~/Library/Application Support/Teleprompter/scripts` on a Mac (`%APPDATA%\Teleprompter` on Windows, `~/.teleprompter` elsewhere; set `TP_DATA_DIR` to change it). That folder is outside the project, so updating or replacing the app never touches your scripts. They are only available from the controller on that same computer. To move them to another computer, copy that folder.

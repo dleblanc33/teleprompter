@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import { RoomManager, normalizeRoom } from './rooms.js';
 import { ScriptLibrary, cleanName, defaultDataDir, MAX_TEXT } from './library.js';
-import { checkUpdates, applyUpdate, isLoopback, isLocalControlRequest } from './update.js';
+import { checkUpdates, checkRelease, applyUpdate, isLoopback, isLocalControlRequest } from './update.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -215,7 +215,10 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
       if (!isLocalControlRequest(req)) return send(403, JSON.stringify({ error: 'Updates can only be run from the controller on this computer.' }), TYPES['.json']);
       if (updating) return send(409, JSON.stringify({ error: 'An update is already running.' }), TYPES['.json']);
       updating = true;
-      const job = u.pathname.endsWith('check') ? checkUpdates(ROOT) : applyUpdate(ROOT);
+      // Git checkouts pull from GitHub; DMG and zip copies just look for a newer published release.
+      const job = u.pathname.endsWith('check')
+        ? checkUpdates(ROOT).then((r) => (r.supported ? r : checkRelease(BUILD.version)))
+        : applyUpdate(ROOT);
       job
         .then((r) => {
           send(200, JSON.stringify(r), TYPES['.json']);
