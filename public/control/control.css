@@ -97,3 +97,20 @@ kbd { background:#2a2e34; border:1px solid var(--line); border-bottom-width:2px;
 .libEmpty { color:var(--muted); font-size:13px; padding:6px 2px; }
 #scriptName { font-weight:600; max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #scriptName .dirty { color:var(--warn); }
+
+/* In-app confirmation dialog (replaces the browser's default confirm box) */
+#dlg { border:1px solid var(--line); border-radius:14px; background:var(--panel); color:var(--text); padding:0; width:min(420px, 92vw); box-shadow:0 20px 60px rgba(0,0,0,.6); }
+#dlg::backdrop { background:rgba(8,9,11,.62); backdrop-filter:blur(2px); }
+#dlg form { padding:20px 22px 18px; display:flex; flex-direction:column; gap:10px; }
+#dlg h3 { margin:0; font-size:17px; text-transform:none; letter-spacing:0; color:var(--text); }
+#dlg p { margin:0; color:var(--muted); line-height:1.45; }
+#dlg .dlgBtns { display:flex; justify-content:flex-end; gap:8px; margin-top:8px; }
+#dlg .dlgBtns button { padding:8px 16px; min-width:84px; }
+button.primary.danger { background:var(--bad); border-color:var(--bad); }
+button.primary.danger:hover { background:#d9413e; }
+#dlg[open] { animation:dlgIn .12s ease-out; }
+@keyframes dlgIn { from { opacity:0; transform:translateY(6px) scale(.98); } to { opacity:1; transform:none; } }
+
+.libItem .info { cursor:pointer; border-radius:6px; padding:2px 4px; margin:-2px -4px; }
+.libItem .info:hover, .libItem .info:focus-visible { background:#2d3238; outline:none; }
+.libItem .info:hover .nm { color:var(--accent); }
