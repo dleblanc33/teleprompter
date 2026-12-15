@@ -89,19 +89,22 @@ export function paragraphIndexAt(parsed, pos) {
 
 /**
  * Target position for a paragraph jump.
- * Back: start of current paragraph, or previous one if already near its start.
- * Forward: start of next paragraph (or end of script).
+ * Back: start of the current paragraph, or the previous one if already at/near its start.
+ * Forward: start of the next paragraph (or end of script).
+ * `anchor` maps a paragraph's first word to the position to land on, so the caller can centre
+ * the paragraph's first line at the reading line (default: the word itself).
  */
-export function paragraphJump(parsed, pos, dir) {
+export function paragraphJump(parsed, pos, dir, anchor = (w) => w) {
   const ps = parsed.paragraphs;
   const total = parsed.words.length;
   if (!ps.length) return 0;
   const i = paragraphIndexAt(parsed, pos);
   if (dir < 0) {
-    if (pos - ps[i].start > 3 || i === 0) return ps[i].start;
-    return ps[i - 1].start;
+    const here = anchor(ps[i].start);
+    if (pos - here > 3 || i === 0) return here;
+    return anchor(ps[i - 1].start);
   }
-  return i + 1 < ps.length ? ps[i + 1].start : total;
+  return i + 1 < ps.length ? anchor(ps[i + 1].start) : total;
 }
 
 /** First token index whose word index is >= wordPos (tokens.length if none). */

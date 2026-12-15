@@ -209,6 +209,20 @@ export class Prompter {
     this.emitLayout();
   }
 
+  /** Scroll position that centres the visual line containing word `w` at the reading line. */
+  lineMidAt(w) {
+    const st = this.lineStarts;
+    if (!st.length || w >= this.total) return w;
+    let lo = 0;
+    let hi = st.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (st[mid] <= w) lo = mid;
+      else hi = mid - 1;
+    }
+    return this.xs[lo];
+  }
+
   yAt(pos) {
     const { xs, ys } = this;
     const n = xs.length;
