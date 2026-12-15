@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import { RoomManager, normalizeRoom } from './rooms.js';
-import { checkUpdates, applyUpdate, isCheckout, isLoopback, isLocalControlRequest } from './update.js';
+import { checkUpdates, applyUpdate, isLoopback, isLocalControlRequest } from './update.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -123,8 +123,8 @@ export function createApp({ publicUrls = () => ({}) } = {}) {
     }
     if (u.pathname === '/health') return send(200, 'teleprompter ok');
     if (u.pathname === '/api/info') {
-      isCheckout(ROOT).then((git) => {
-        const canUpdate = git && isLoopback(req.socket.remoteAddress);
+      Promise.resolve().then(() => {
+        const canUpdate = isLoopback(req.socket.remoteAddress); // zip copies get an explanation from the check itself
         send(200, JSON.stringify({ lan: lanAddresses(), build: BUILD, canUpdate, supervised: SUPERVISED, ...publicUrls() }), TYPES['.json']);
       });
       return;

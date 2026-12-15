@@ -163,7 +163,7 @@ $('newRoom').addEventListener('click', () => {
 });
 
 let info = null;
-fetch('/api/info').then((r) => r.json()).then((i) => { info = i; renderUrls(); renderVersion(); $('updateRow').hidden = !i.canUpdate; }).catch(() => {});
+fetch('/api/info').then((r) => r.json()).then((i) => { info = i; renderUrls(); renderVersion(); $('updateControls').hidden = !i.canUpdate; }).catch(() => {});
 function renderVersion() {
   const b = info?.build;
   if (!b) return;
@@ -171,6 +171,7 @@ function renderVersion() {
   if (b.commit) parts.push(b.commit);
   if (b.built) parts.push(`built ${b.built}`);
   $('version').textContent = parts.join(' · ');
+  $('menuBtn').textContent = `v${b.version} ▾`;
 }
 let qrIndex = 0; // which address the QR encodes (click an address to switch)
 function renderUrls() {
@@ -516,3 +517,12 @@ $('applyUpdate').addEventListener('click', async () => {
     updMsg(e.message);
   }
 });
+
+// ---- header menu (version + updates) -------------------------------------------
+function setMenu(open) {
+  $('menuPanel').hidden = !open;
+  $('menuBtn').setAttribute('aria-expanded', String(open));
+}
+$('menuBtn').addEventListener('click', (e) => { e.stopPropagation(); setMenu($('menuPanel').hidden); });
+document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) setMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });

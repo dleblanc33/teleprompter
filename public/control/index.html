@@ -18,6 +18,17 @@
     <input id="room" maxlength="8" spellcheck="false" autocomplete="off">
   </label>
   <button id="newRoom" title="Generate a new room code">New code</button>
+  <div class="menu">
+    <button id="menuBtn" aria-haspopup="true" aria-expanded="false" title="Version and updates">v… ▾</button>
+    <div id="menuPanel" hidden>
+      <div id="version" class="muted small"></div>
+      <div id="updateControls" class="menuRow" hidden>
+        <button id="checkUpdate">Check for updates</button>
+        <button id="applyUpdate" class="primary" hidden>Update now</button>
+      </div>
+      <div id="updateMsg" class="muted small"></div>
+    </div>
+  </div>
 </header>
 
 <main>
@@ -38,7 +49,6 @@
 
   <section id="right">
     <div id="previewBox"><div id="preview"></div></div>
-    <div class="muted small">Preview is always shown unmirrored for easy reading. The iPad gets your mirror and flip settings.</div>
     <div id="progress" title="Click to jump"><div id="progressFill"></div></div>
     <div id="posInfo" class="muted"></div>
 
@@ -87,14 +97,6 @@
         <div class="heard"><span class="muted">You are here:</span> <span id="where">–</span></div>
         <div id="voiceMsg" class="warn-text"></div>
       </div>
-    </div>
-
-    <div class="muted small keys">Shortcuts: <kbd>Space</kbd> play/pause · <kbd>↑</kbd>/<kbd>↓</kbd> speed (Shift = bigger steps) · <kbd>←</kbd>/<kbd>→</kbd> paragraph · <kbd>Home</kbd> top · <kbd>V</kbd> voice</div>
-    <div id="version" class="muted small"></div>
-    <div id="updateRow" class="row small" hidden>
-      <button id="checkUpdate">Check for updates</button>
-      <button id="applyUpdate" class="primary" hidden>Update now</button>
-      <span id="updateMsg" class="muted"></span>
     </div>
   </section>
 </main>
