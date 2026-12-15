@@ -153,7 +153,7 @@ export async function applyUpdate(root) {
   // The Dock app is compiled from scripts/, so updating the files does not update the app: rebuild it.
   let appRebuilt = false;
   let appError = null;
-  if (process.platform === 'darwin' && fs.existsSync(path.join(root, 'Teleprompter.app')) && needsAppRebuild(files)) {
+  if (process.platform === 'darwin' && ['ScreenCue Prompter.app', 'Teleprompter.app'].some((n) => fs.existsSync(path.join(root, n))) && needsAppRebuild(files)) {
     try {
       await run('bash', ['scripts/build-app.sh'], { cwd: root, timeout: 90_000 });
       appRebuilt = true;

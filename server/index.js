@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import { RoomManager, normalizeRoom } from './rooms.js';
-import { ScriptLibrary, cleanName, defaultDataDir, MAX_TEXT } from './library.js';
+import { ScriptLibrary, cleanName, defaultDataDir, migrateLegacyData, MAX_TEXT } from './library.js';
 import { checkUpdates, checkRelease, applyUpdate, isLoopback, isLocalControlRequest } from './update.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -233,7 +233,7 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
       const room = normalizeRoom(u.searchParams.get('room'));
       const start = room ? `/display?room=${room}` : '/display';
       const manifest = {
-        name: 'Teleprompter Display',
+        name: 'ScreenCue Prompter Display',
         short_name: 'Prompter',
         start_url: start,
         scope: '/',
@@ -344,6 +344,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const port = Number(process.env.PORT) || 3000;
   const httpsPort = Number(process.env.HTTPS_PORT) || 3443;
   const host = process.env.HOST || '0.0.0.0';
+  migrateLegacyData();
   let s;
   try {
     s = await startServers({ port, httpsPort, host });
@@ -356,7 +357,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     throw err;
   }
   const ips = lanAddresses();
-  console.log(`\nTeleprompter server running (v${BUILD.version}${BUILD.commit ? ' ' + BUILD.commit : ''})\n`);
+  console.log(`\nScreenCue Prompter server running (v${BUILD.version}${BUILD.commit ? ' ' + BUILD.commit : ''})\n`);
   console.log(`  Controller (this computer):  http://localhost:${s.port}/control`);
   for (const ip of ips) {
     if (s.httpsPort) console.log(`  iPad display:                https://${ip}:${s.httpsPort}/display`);

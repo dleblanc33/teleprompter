@@ -1,9 +1,9 @@
 #!/bin/bash
-# Builds Teleprompter.app (macOS) in the project folder. Run: bash scripts/build-app.sh
+# Builds ScreenCue Prompter.app (macOS) in the project folder. Run: bash scripts/build-app.sh
 # The app must stay in the project folder (it finds the server next to itself); drag it to the Dock.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-OUT="${1:-Teleprompter.app}"
+OUT="${1:-ScreenCue Prompter.app}"
 rm -rf "$OUT"
 osacompile -s -o "$OUT" scripts/Teleprompter.applescript
 
@@ -18,9 +18,9 @@ done
 iconutil -c icns "$ICONSET" -o "$OUT/Contents/Resources/applet.icns"
 
 PLIST="$OUT/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Set :CFBundleName Teleprompter" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleName string Teleprompter" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Teleprompter" "$PLIST" 2>/dev/null || true
-/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier local.teleprompter.app" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string local.teleprompter.app" "$PLIST"
+/usr/libexec/PlistBuddy -c "Set :CFBundleName ScreenCue Prompter" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleName string ScreenCue Prompter" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string ScreenCue Prompter" "$PLIST" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier local.screencue.prompter" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string local.screencue.prompter" "$PLIST"
 # osacompile also ships a generic script icon in Assets.car and points CFBundleIconName at it, which
 # macOS prefers over applet.icns. Remove both so our icon is used.
 /usr/libexec/PlistBuddy -c "Add :LSMultipleInstancesProhibited bool true" "$PLIST" 2>/dev/null || true

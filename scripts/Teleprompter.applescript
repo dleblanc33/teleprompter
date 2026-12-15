@@ -1,4 +1,4 @@
--- Source for Teleprompter.app (built by scripts/build-app.sh).
+-- Source for ScreenCue Prompter.app (built by scripts/build-app.sh).
 -- Starts the teleprompter server, opens the controller in ONE Chrome app window (no tabs or address
 -- bar) (the page sizes it to fill the screen, or restores its last size), closes that window and stops the server when you quit.
 property ownsServer : false
@@ -110,13 +110,13 @@ end findChrome
 
 -- First launch only: say what macOS is about to ask for, and why.
 on welcome()
-	set marker to (POSIX path of (path to home folder)) & "Library/Application Support/Teleprompter/welcome-done"
+	set marker to (POSIX path of (path to home folder)) & "Library/Application Support/ScreenCue Prompter/welcome-done"
 	try
 		do shell script "test -f " & quoted form of marker
 		return
 	end try
-	set msg to "Teleprompter opens in its own Chrome window on this Mac and shows a QR code, so your iPad can join over Wi-Fi (both on the same network)." & return & return & "macOS may ask you for a few things. Here is what each one is for:" & return & return & "• \"Teleprompter wants to control Google Chrome\": click OK. It only lets the app bring its window forward and close it when you quit." & return & return & "• \"Do you want node to accept incoming network connections?\": click Allow. Without it the iPad cannot connect." & return & return & "• Chrome asking to use the microphone: click Allow. It is only used by \"Follow my voice\"."
-	set r to display dialog msg with title "Welcome to Teleprompter" buttons {"Quit", "Continue"} default button "Continue" with icon note
+	set msg to "ScreenCue Prompter opens in its own Chrome window on this Mac and shows a QR code, so your iPad can join over Wi-Fi (both on the same network)." & return & return & "macOS may ask you for a few things. Here is what each one is for:" & return & return & "• \"ScreenCue Prompter wants to control Google Chrome\": click OK. It only lets the app bring its window forward and close it when you quit." & return & return & "• \"Do you want node to accept incoming network connections?\": click Allow. Without it the iPad cannot connect." & return & return & "• Chrome asking to use the microphone: click Allow. It is only used by \"Follow my voice\"."
+	set r to display dialog msg with title "Welcome to ScreenCue Prompter" buttons {"Quit", "Continue"} default button "Continue" with icon note
 	if button returned of r is "Quit" then
 		quit
 		error number -128
@@ -130,12 +130,12 @@ on run
 	my logLine("starting")
 	-- Opened straight from the disk image? It has to be copied to Applications first.
 	if (POSIX path of (path to me)) starts with "/Volumes/" then
-		display dialog "Please drag Teleprompter into the Applications folder first, then open it from there." & return & return & "(It cannot run from the disk image.)" with title "Teleprompter" buttons {"OK"} default button "OK" with icon caution
+		display dialog "Please drag ScreenCue Prompter into the Applications folder first, then open it from there." & return & return & "(It cannot run from the disk image.)" with title "ScreenCue Prompter" buttons {"OK"} default button "OK" with icon caution
 		quit
 		return
 	end if
 	if not my findChrome() then
-		set r to display dialog "Teleprompter needs Google Chrome, which is not installed on this Mac." with title "Teleprompter" buttons {"Quit", "Get Chrome"} default button "Get Chrome" with icon caution
+		set r to display dialog "ScreenCue Prompter needs Google Chrome, which is not installed on this Mac." with title "ScreenCue Prompter" buttons {"Quit", "Get Chrome"} default button "Get Chrome" with icon caution
 		if button returned of r is "Get Chrome" then do shell script "open https://www.google.com/chrome/"
 		quit
 		return
@@ -149,7 +149,7 @@ on run
 	end try
 	my logLine("start script said: " & res)
 	if res starts with "ERROR" then
-		display dialog "Teleprompter could not start." & return & return & (text 7 thru -1 of res) with title "Teleprompter" buttons {"OK"} default button "OK" with icon stop
+		display dialog "ScreenCue Prompter could not start." & return & return & (text 7 thru -1 of res) with title "ScreenCue Prompter" buttons {"OK"} default button "OK" with icon stop
 		quit
 		return
 	end if

@@ -1,19 +1,19 @@
 #!/bin/bash
-# Builds dist/Teleprompter-<version>-mac-arm64.dmg: a disk image with a self-contained Teleprompter.app
+# Builds dist/ScreenCue-Prompter-<version>-mac-arm64.dmg: a disk image with a self-contained ScreenCue Prompter.app
 # (server, bundled Node and dependencies are inside the app) and an "Applications" shortcut to drag it to.
 # Usage: bash scripts/package-dmg.sh      (Apple Silicon Macs; needs Node/npm and Swift on this Mac)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION=$(node -p "require('./package.json').version")
-DMG="dist/Teleprompter-$VERSION-mac-arm64.dmg"
-VOL="Teleprompter"
+DMG="dist/ScreenCue-Prompter-$VERSION-mac-arm64.dmg"
+VOL="ScreenCue Prompter"
 WORK="$(mktemp -d)"
 MOUNT=""
 cleanup() { [ -n "$MOUNT" ] && hdiutil detach "$MOUNT" -quiet -force 2>/dev/null || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 
 SRC="$WORK/src"
-APP="$SRC/Teleprompter.app"
+APP="$SRC/ScreenCue Prompter.app"
 mkdir -p "$SRC/.background"
 bash scripts/build-app.sh "$APP" >/dev/null
 
@@ -47,13 +47,13 @@ tell application "Finder"
     set current view of container window to icon view
     set toolbar visible of container window to false
     set statusbar visible of container window to false
-    set bounds of container window to {200, 120, 860, 540}
+    set bounds of container window to {200, 120, 860, 580} -- 660 wide; 460 tall = 420 of content plus the title bar
     set opts to the icon view options of container window
     set arrangement of opts to not arranged
     set icon size of opts to 128
     set text size of opts to 13
     set background picture of opts to file ".background:background.png"
-    set position of item "Teleprompter.app" of container window to {170, 200}
+    set position of item "ScreenCue Prompter.app" of container window to {170, 200}
     set position of item "Applications" of container window to {490, 200}
     update without registering applications
     delay 1
