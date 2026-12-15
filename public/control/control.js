@@ -315,8 +315,17 @@ function setWpm(v) {
   sendPlayback({});
 }
 function jumpTop() {
-  manual();
   cancelCountdown();
+  if (voiceOn) {
+    // Going back to the top keeps voice tracking on: re-anchor the tracker at the top and hold there
+    // until the next words are recognized.
+    voice.setPos(tokenIndexForWord(parsed, 0));
+    motion.reset();
+    motion.baseWpm = wpm;
+    sendPlayback({ playing: false, pos: 0, ease: 450 });
+    return;
+  }
+  manual();
   sendPlayback({ playing: false, pos: 0, ease: 450 });
 }
 function jumpPara(dir) {
@@ -534,6 +543,7 @@ window.addEventListener('keydown', (e) => {
     t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' ||
     (t.tagName === 'INPUT' && !['range', 'checkbox', 'button'].includes(t.type));
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if ((e.code === 'Enter' || e.code === 'NumpadEnter') && t.closest('button, a, summary, [role=button], dialog')) return; // Enter activates what has focus
   const step = e.shiftKey ? 20 : 5;
   const act = {
     Space: togglePlay,
@@ -542,6 +552,8 @@ window.addEventListener('keydown', (e) => {
     ArrowLeft: () => jumpPara(-1),
     ArrowRight: () => jumpPara(1),
     Home: jumpTop,
+    Enter: jumpTop,
+    NumpadEnter: jumpTop,
     KeyV: () => setVoice(!voiceOn),
   }[e.code];
   if (!act) return;
@@ -591,6 +603,9 @@ $('applyUpdate').addEventListener('click', async () => {
     const r = await postJson('/api/update/apply');
     if (!r.ok) return updMsg(r.error);
     if (!r.changed) return updMsg('Already up to date.');
+    // Shown (in a dialog) once the page reloads, so it is not lost.
+    if (r.appRebuilt) sessionStorage.setItem('tp.notice', 'The update is installed and the Teleprompter Dock app was rebuilt. Quit the app from its Dock icon and open it again to use the new version.');
+    else if (r.appError) sessionStorage.setItem('tp.notice', `The update is installed, but rebuilding the Dock app failed (${r.appError}). Run "bash scripts/build-app.sh" in the Teleprompter folder.`);
     if (r.restartNeeded && !info.supervised) {
       return updMsg('Updated. Stop the server (Ctrl-C) and start it again, then reload this page and the iPad display.');
     }
@@ -848,9 +863,10 @@ updateScriptName();
 
 // ---- in-app confirmation dialog --------------------------------------------------
 // Escape or a click outside cancels; for destructive actions the safe button has focus.
-function confirmDialog({ title, message, okText = 'OK', cancelText = 'Cancel', danger = false }) {
+function confirmDialog({ title, message, okText = 'OK', cancelText = 'Cancel', danger = false, hideCancel = false }) {
   return new Promise((resolve) => {
     const d = $('dlg');
+    $('dlgCancel').hidden = hideCancel;
     $('dlgTitle').textContent = title;
     $('dlgMsg').textContent = message;
     $('dlgOk').textContent = okText;
@@ -901,4 +917,13 @@ if (IS_APP) {
   let boundsTimer = null;
   window.addEventListener('resize', () => { clearTimeout(boundsTimer); boundsTimer = setTimeout(reportBounds, 700); });
   setInterval(reportBounds, 2500); // also catches moves, which fire no event
+}
+
+// A note saved just before the page reloaded (e.g. after an update that rebuilt the Dock app).
+{
+  const note = sessionStorage.getItem('tp.notice');
+  if (note) {
+    sessionStorage.removeItem('tp.notice');
+    confirmDialog({ title: 'Update installed', message: note, okText: 'OK', hideCancel: true });
+  }
 }

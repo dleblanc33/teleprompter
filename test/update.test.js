@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { checkUpdates, applyUpdate, isCheckout, isLocalControlRequest, dependenciesChanged, findNpm } from '../server/update.js';
+import { checkUpdates, applyUpdate, isCheckout, isLocalControlRequest, dependenciesChanged, findNpm, needsAppRebuild } from '../server/update.js';
 import { startServers } from '../server/index.js';
 
 const g = (cwd, ...args) =>
@@ -123,4 +123,45 @@ test('a version bump update does not try to run npm at all', async () => {
     assert.equal(r.depsChanged, false);
   } finally { process.env.PATH = saved; }
   assert.equal(typeof findNpm(), 'string');
+});
+
+test('needsAppRebuild: only the files the compiled Dock app is built from', () => {
+  assert.equal(needsAppRebuild(['public/control/control.js', 'server/index.js']), false);
+  assert.equal(needsAppRebuild(['scripts/Teleprompter.applescript']), true);
+  assert.equal(needsAppRebuild(['README.md', 'scripts/build-app.sh']), true);
+  assert.equal(needsAppRebuild(['public/icons/app-icon-1024.png']), true);
+  assert.equal(needsAppRebuild(['scripts/app-start.sh']), false, 'read at run time, not compiled in');
+});
+
+test('update rebuilds the Dock app when its sources changed and the app exists (macOS)', { skip: process.platform !== 'darwin' }, async () => {
+  const { work, clone } = setup();
+  const put = (root, rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
+  put(work, 'scripts/build-app.sh', '#!/bin/bash\necho v1 > built.txt\n');
+  put(work, 'scripts/Teleprompter.applescript', '-- v1');
+  g(work, 'add', '-A'); g(work, 'commit', '-qm', 'app v1'); g(work, 'push', '-q'); g(clone, 'pull', '-q');
+  fs.mkdirSync(path.join(clone, 'Teleprompter.app'));           // the user has built the app
+  put(work, 'scripts/build-app.sh', '#!/bin/bash\necho v2 > built.txt\n');
+  put(work, 'scripts/Teleprompter.applescript', '-- v2');
+  g(work, 'commit', '-qam', 'app v2'); g(work, 'push', '-q');
+  let r = await applyUpdate(clone);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.appRebuilt, true);
+  assert.equal(fs.readFileSync(path.join(clone, 'built.txt'), 'utf8').trim(), 'v2');
+
+  // an update that does not touch the app's sources leaves it alone
+  fs.rmSync(path.join(clone, 'built.txt'));
+  put(work, 'server.txt', 'changed'); g(work, 'add', '-A'); g(work, 'commit', '-qm', 'server'); g(work, 'push', '-q');
+  r = await applyUpdate(clone);
+  assert.equal(r.appRebuilt, false);
+  assert.equal(fs.existsSync(path.join(clone, 'built.txt')), false);
+});
+
+test('no Dock app in the folder: nothing is rebuilt', async () => {
+  const { work, clone } = setup();
+  fs.mkdirSync(path.join(work, 'scripts'), { recursive: true });
+  fs.writeFileSync(path.join(work, 'scripts', 'build-app.sh'), '#!/bin/bash\necho x > built.txt\n');
+  g(work, 'add', '-A'); g(work, 'commit', '-qm', 'x'); g(work, 'push', '-q');
+  const r = await applyUpdate(clone);
+  assert.equal(r.appRebuilt, false);
+  assert.equal(fs.existsSync(path.join(clone, 'built.txt')), false);
 });

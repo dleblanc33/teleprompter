@@ -64,6 +64,11 @@ export async function dependenciesChanged(root, before, after) {
   return a !== b;
 }
 
+/** Files whose change means the compiled Dock app is out of date. */
+export function needsAppRebuild(files) {
+  return files.some((f) => ['scripts/Teleprompter.applescript', 'scripts/build-app.sh', 'public/icons/app-icon-1024.png'].includes(f));
+}
+
 /** npm lives next to node in a normal install, but a Dock app starts us with a minimal PATH. */
 export function findNpm() {
   const bin = path.dirname(process.execPath);
@@ -103,7 +108,19 @@ export async function applyUpdate(root) {
   }
   // Pages under public/ are served fresh; anything else the server has already loaded.
   const restartNeeded = files.some((f) => !f.startsWith('public/'));
-  return { ok: true, changed: true, restartNeeded, files: files.length, depsChanged };
+
+  // The Dock app is compiled from scripts/, so updating the files does not update the app: rebuild it.
+  let appRebuilt = false;
+  let appError = null;
+  if (process.platform === 'darwin' && fs.existsSync(path.join(root, 'Teleprompter.app')) && needsAppRebuild(files)) {
+    try {
+      await run('bash', ['scripts/build-app.sh'], { cwd: root, timeout: 90_000 });
+      appRebuilt = true;
+    } catch (e) {
+      appError = msg(e);
+    }
+  }
+  return { ok: true, changed: true, restartNeeded, files: files.length, depsChanged, appRebuilt, appError };
 }
 
 export const isLoopback = (addr = '') => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
