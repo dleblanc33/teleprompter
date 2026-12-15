@@ -81,6 +81,12 @@ export class RoomManager {
         for (const c of room.clients) if (c.role === 'controller') c.send(room.layout);
         return;
       }
+      if (msg.type === 'scrub') {
+        // A finger dragging the text on the display: the controller decides what to do with it.
+        const out = { type: 'scrub', pos: finite(msg.pos, 0, 1e7, 0), end: !!msg.end };
+        for (const c of room.clients) if (c.role === 'controller') c.send(out);
+        return;
+      }
       if (msg.type === 'info') {
         client.info = { w: finite(msg.w, 1, 20000, null), h: finite(msg.h, 1, 20000, null) };
         this._presence(room);

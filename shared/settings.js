@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   mirror: true,
   flip: false,
   marker: false,
+  touch: true, // the display lets you drag the text with a finger
 });
 export const DEFAULT_WPM = 130; // a comfortable presenting pace
 
@@ -29,6 +30,6 @@ export function sanitizeSettings(input, base = DEFAULT_SETTINGS) {
   const s = input && typeof input === 'object' ? input : {};
   const out = { ...base };
   for (const k of Object.keys(LIMITS)) if (k in s) out[k] = num(s[k], LIMITS[k], base[k]);
-  for (const k of ['mirror', 'flip', 'marker']) if (k in s) out[k] = !!s[k];
+  for (const k of ['mirror', 'flip', 'marker', 'touch']) if (k in s) out[k] = !!s[k];
   return out;
 }

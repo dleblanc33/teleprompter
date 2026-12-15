@@ -281,18 +281,24 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
   return { rooms, sockets, onRequest, onUpgrade, close: () => clearInterval(heartbeat) };
 }
 
-function readCerts() {
-  const dir = process.env.CERT_DIR || path.join(ROOT, 'certs');
-  const cert = path.join(dir, 'cert.pem');
-  const key = path.join(dir, 'key.pem');
-  if (fs.existsSync(cert) && fs.existsSync(key)) {
-    return { cert: fs.readFileSync(cert), key: fs.readFileSync(key) };
+/** Folders searched for cert.pem + key.pem, in order. The data folder is shared by every copy of the app. */
+export function certDirs(dataDir = defaultDataDir()) {
+  return [process.env.CERT_DIR, path.join(dataDir, 'certs'), path.join(ROOT, 'certs')].filter(Boolean);
+}
+
+export function readCerts(dataDir = defaultDataDir()) {
+  for (const dir of certDirs(dataDir)) {
+    const cert = path.join(dir, 'cert.pem');
+    const key = path.join(dir, 'key.pem');
+    if (fs.existsSync(cert) && fs.existsSync(key)) {
+      return { cert: fs.readFileSync(cert), key: fs.readFileSync(key), dir };
+    }
   }
   return null;
 }
 
 /** Start HTTP (and HTTPS when certs exist). Resolves with listening info. */
-export async function startServers({ port = 3000, httpsPort = 3443, host = '0.0.0.0', certs = readCerts(), dataDir = defaultDataDir() } = {}) {
+export async function startServers({ port = 3000, httpsPort = 3443, host = '0.0.0.0', dataDir = defaultDataDir(), certs = readCerts(dataDir) } = {}) {
   const urls = {};
   const app = createApp({ publicUrls: () => urls, library: new ScriptLibrary(dataDir), dataDir });
   const servers = [];
@@ -309,17 +315,20 @@ export async function startServers({ port = 3000, httpsPort = 3443, host = '0.0.
   urls.http = actualPort;
 
   let actualHttps = null;
+  let certDir = null;
   if (certs) {
-    const httpsSrv = https.createServer(certs, app.onRequest);
+    const httpsSrv = https.createServer({ cert: certs.cert, key: certs.key }, app.onRequest);
     httpsSrv.on('upgrade', app.onUpgrade);
     servers.push(httpsSrv);
     actualHttps = await listen(httpsSrv, httpsPort);
     urls.https = actualHttps;
+    certDir = certs.dir ?? null;
   }
   return {
     app,
     port: actualPort,
     httpsPort: actualHttps,
+    certDir,
     close: async () => {
       app.close();
       for (const ws of app.sockets.clients) ws.terminate();
@@ -350,9 +359,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (s.httpsPort) console.log(`  iPad display:                https://${ip}:${s.httpsPort}/display`);
     else console.log(`  iPad display:                http://${ip}:${s.port}/display`);
   }
+  if (s.certDir) console.log(`  HTTPS certificate: ${s.certDir}`);
   if (!s.httpsPort) {
-    console.log('\n  HTTPS is off (no certs/ folder). The iPad display works over plain HTTP, but Safari');
+    console.log('\n  HTTPS is off (no certificate found). The iPad display works over plain HTTP, but Safari');
     console.log('  only allows the Screen Wake Lock API on HTTPS. Run `npm run cert` to enable it.');
+    console.log(`  Looked in: ${certDirs().join('  |  ')}`);
   }
   console.log('');
 }

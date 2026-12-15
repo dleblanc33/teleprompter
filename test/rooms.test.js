@@ -145,3 +145,19 @@ test('counts Dock-app controller windows only', () => {
   rm.handle(app2, { type: 'join', role: 'controller', room: 'APPW3' }); // rejoin without the flag
   assert.equal(rm.appWindowCount(), 0);
 });
+
+test('a display scrub (finger drag) reaches controllers only, with a sane position', () => {
+  const rm = new RoomManager();
+  const ctl = client(), d = client(), d2 = client();
+  rm.handle(ctl, { type: 'join', role: 'controller', room: 'SCRUB' });
+  rm.handle(d, { type: 'join', role: 'display', room: 'SCRUB' });
+  rm.handle(d2, { type: 'join', role: 'display', room: 'SCRUB' });
+  rm.handle(d, { type: 'scrub', pos: 42.5, end: true });
+  assert.deepEqual(ctl.last('scrub'), { type: 'scrub', pos: 42.5, end: true });
+  assert.equal(d2.last('scrub'), undefined);
+  rm.handle(d, { type: 'scrub', pos: -5 });
+  assert.equal(ctl.last('scrub').pos, 0);
+  // a controller cannot spoof one
+  rm.handle(ctl, { type: 'scrub', pos: 9 });
+  assert.equal(d.last('scrub'), undefined);
+});
