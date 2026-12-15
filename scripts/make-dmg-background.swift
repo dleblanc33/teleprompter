@@ -1,17 +1,18 @@
 // Draws the picture behind the icons in the installer disk image (macOS only).
 // Run: swift scripts/make-dmg-background.swift <output.png>
-// 660 x 420 points, written at 2x so it is sharp on Retina screens.
+// The window shows a 760 x 520 point area; the picture is far larger so a bigger window never shows white.
+// It is LIGHT on purpose: Finder always draws icon names in black, which is unreadable on a dark picture.
 import AppKit
 
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "background.png"
-// The visible window is 660 x 420 points (anchored top-left). The picture is drawn much larger than that,
-// so enlarging the window shows more of the same gradient instead of white.
-let W: CGFloat = 660, H: CGFloat = 420
-let CW: CGFloat = 1400, CH: CGFloat = 1000
+let W: CGFloat = 760, H: CGFloat = 520
+let CW: CGFloat = 1600, CH: CGFloat = 1200
 
 func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> NSColor {
   NSColor(srgbRed: CGFloat((hex >> 16) & 255) / 255, green: CGFloat((hex >> 8) & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: a)
 }
+let ink = rgb(0x2a2670)
+let purple = rgb(0x7c3aed)
 
 let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(CW * 2), pixelsHigh: Int(CH * 2), bitsPerSample: 8, samplesPerPixel: 4,
                            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -19,8 +20,8 @@ rep.size = NSSize(width: CW, height: CH) // 144 dpi
 NSGraphicsContext.saveGraphicsState()
 NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
 
-NSGradient(starting: rgb(0x2a2670), ending: rgb(0x100e30))!.draw(in: NSRect(x: 0, y: 0, width: CW, height: CH), angle: -90)
-// everything below is positioned inside the 660 x 420 window area at the top-left of the picture
+NSGradient(starting: rgb(0xf7f3ff), ending: rgb(0xe3daf9))!.draw(in: NSRect(x: 0, y: 0, width: CW, height: CH), angle: -90)
+// everything below is positioned inside the 760 x 520 window area at the top-left of the picture
 let shift = NSAffineTransform()
 shift.translateX(by: 0, yBy: CH - H)
 shift.concat()
@@ -33,29 +34,30 @@ func text(_ s: String, _ x: CGFloat, _ y: CGFloat, size: CGFloat, weight: NSFont
   if center { str.draw(in: NSRect(x: 0, y: y, width: W, height: size * 1.6)) } else { str.draw(at: NSPoint(x: x, y: y)) }
 }
 
-// Coordinates are bottom-up. Icons are centred 200 from the top (set in package-dmg.sh).
-text("Install ScreenCue Prompter", 0, 352, size: 30, weight: .bold, color: rgb(0xf5f0ff), center: true)
-text("Drag the app onto the Applications folder", 0, 322, size: 16, color: rgb(0xf5f0ff, 0.75), center: true)
+// Coordinates are bottom-up. The two icons are centred 250 from the top, at x = 190 and 570 (see package-dmg.sh).
+text("Install ScreenCue Prompter", 0, 456, size: 32, weight: .bold, color: ink, center: true)
+text("Drag the app onto the Applications folder", 0, 424, size: 17, color: ink.withAlphaComponent(0.7), center: true)
 
 // arrow between the two icons
 let arrow = NSBezierPath()
-arrow.lineWidth = 6
+arrow.lineWidth = 7
 arrow.lineCapStyle = .round
 arrow.lineJoinStyle = .round
-arrow.move(to: NSPoint(x: 255, y: 220)); arrow.line(to: NSPoint(x: 405, y: 220))
-arrow.move(to: NSPoint(x: 380, y: 245)); arrow.line(to: NSPoint(x: 408, y: 220)); arrow.line(to: NSPoint(x: 380, y: 195))
-rgb(0xfacc15).setStroke()
+let ay: CGFloat = H - 250
+arrow.move(to: NSPoint(x: 295, y: ay)); arrow.line(to: NSPoint(x: 455, y: ay))
+arrow.move(to: NSPoint(x: 428, y: ay + 26)); arrow.line(to: NSPoint(x: 458, y: ay)); arrow.line(to: NSPoint(x: 428, y: ay - 26))
+purple.setStroke()
 arrow.stroke()
 
 // the first-launch steps
-let hint = NSRect(x: 40, y: 20, width: W - 80, height: 100)
+let hint = NSRect(x: 40, y: 22, width: W - 80, height: 104)
 let box = NSBezierPath(roundedRect: hint, xRadius: 14, yRadius: 14)
-rgb(0xffffff, 0.08).setFill()
+ink.withAlphaComponent(0.08).setFill()
 box.fill()
-text("First time opening it", 60, 92, size: 14, weight: .semibold, color: rgb(0xfacc15))
-text("If macOS can't verify the app: right-click it in Applications, choose Open, then Open.", 60, 70, size: 13, color: rgb(0xf5f0ff, 0.9))
-text("Then click OK or Allow when macOS asks to let it control Chrome and accept", 60, 48, size: 13, color: rgb(0xf5f0ff, 0.9))
-text("network connections. The app explains each question first.", 60, 30, size: 13, color: rgb(0xf5f0ff, 0.9))
+text("First time opening it", 62, 98, size: 15, weight: .semibold, color: purple)
+text("If macOS can't verify the app: right-click it in Applications, choose Open, then Open.", 62, 74, size: 13.5, color: ink)
+text("Then click OK or Allow when macOS asks to let it control Chrome and accept", 62, 52, size: 13.5, color: ink)
+text("network connections. The app explains each question first.", 62, 32, size: 13.5, color: ink)
 
 NSGraphicsContext.restoreGraphicsState()
 try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out))
