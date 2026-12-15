@@ -117,7 +117,7 @@ Turn on **Follow my voice** (Chrome only; uses the Web Speech API, which sends a
 - **Guided Access** (Settings → Accessibility → Guided Access) stops accidental touches and exits: triple-click the top/Home button on the display page, tap Start. With Guided Access on, the display ignores all touches.
 - Turn on **Do Not Disturb** so notifications do not appear over the text.
 - Lock rotation or set the orientation you want before tapping Tap to start.
-- **Pinch** two fingers together on the display to leave full screen, and apart to go full screen again (the "Go full screen" button still works). A swipe down from the top edge also leaves full screen; that is Safari's own gesture and a web page cannot turn it off. In Home Screen mode there is no full-screen state to leave.
+- **Full screen:** pinch two fingers together on the display to leave full screen. To go back in, tap anywhere on the display (or the "Tap anywhere to go full screen" button): Safari only allows entering full screen from a one-finger tap, never from a pinch. A swipe down from the top edge also leaves full screen; that is Safari's own gesture and a web page cannot turn it off. In Home Screen mode there is no full-screen state to leave.
 - Raise brightness to maximum for teleprompter glass.
 - Keep the iPad plugged in.
 
