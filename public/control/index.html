@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Teleprompter Controller</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/lib/prompter.css">
+<link rel="stylesheet" href="/control/control.css">
+</head>
+<body>
+<header>
+  <h1>Teleprompter</h1>
+  <span id="conn" class="pill warn">Connecting…</span>
+  <span id="displays" class="pill">0 displays</span>
+  <div class="spacer"></div>
+  <label class="room">Room
+    <input id="room" maxlength="8" spellcheck="false" autocomplete="off">
+  </label>
+  <button id="newRoom" title="Generate a new room code">New code</button>
+</header>
+
+<main>
+  <section id="left">
+    <div class="bar">
+      <h2>Script</h2>
+      <span id="wordCount" class="muted"></span>
+      <div class="spacer"></div>
+      <label class="btn">Import .txt<input id="file" type="file" accept=".txt,text/plain" hidden></label>
+      <button id="clear">Clear</button>
+    </div>
+    <textarea id="script" spellcheck="true" placeholder="Paste or type your script here. Blank lines separate paragraphs. [Bracketed text] is shown dimmed and ignored by voice tracking."></textarea>
+    <div id="pair" class="card">
+      <h3>Pair the iPad</h3>
+      <div id="urls" class="urls muted">Loading addresses…</div>
+    </div>
+  </section>
+
+  <section id="right">
+    <div id="previewBox"><div id="preview"></div></div>
+    <div id="progress" title="Click to jump"><div id="progressFill"></div></div>
+    <div id="posInfo" class="muted"></div>
+
+    <div class="row transport">
+      <button id="top" title="Jump to top (Home)">⏮ Top</button>
+      <button id="prevPara" title="Back a paragraph (←)">◀ ¶</button>
+      <button id="play" class="primary" title="Play / pause (Space)">▶ Play</button>
+      <button id="nextPara" title="Forward a paragraph (→)">¶ ▶</button>
+      <label class="inline">Countdown
+        <select id="countdown"><option value="0">Off</option><option value="3">3 s</option><option value="5">5 s</option><option value="10">10 s</option></select>
+      </label>
+    </div>
+
+    <div class="grid">
+      <label>Speed <output id="wpmOut"></output>
+        <input id="wpm" type="range" min="40" max="320" step="1"></label>
+      <label>Font size <output id="fontSizeOut"></output>
+        <input id="fontSize" type="range" min="24" max="200" step="1"></label>
+      <label>Line height <output id="lineHeightOut"></output>
+        <input id="lineHeight" type="range" min="1" max="2.2" step="0.05"></label>
+      <label>Side margins <output id="marginOut"></output>
+        <input id="margin" type="range" min="0" max="30" step="1"></label>
+      <label>Reading position <output id="readLineOut"></output>
+        <input id="readLine" type="range" min="0.15" max="0.7" step="0.01"></label>
+    </div>
+    <div class="row checks">
+      <label><input id="mirror" type="checkbox"> Mirror horizontal</label>
+      <label><input id="flip" type="checkbox"> Flip vertical</label>
+      <label><input id="marker" type="checkbox"> Reading-line marker</label>
+    </div>
+
+    <div id="voice" class="card">
+      <div class="bar">
+        <h3>Voice tracking</h3>
+        <label class="switch"><input id="voiceOn" type="checkbox"> <span>Follow my voice</span></label>
+        <div class="spacer"></div>
+        <span id="voiceStatus" class="pill">off</span>
+      </div>
+      <div id="voiceBody">
+        <div class="meterRow"><span class="muted">Mic:</span> <span id="micLabel" class="muted">–</span>
+          <div id="meter"><div id="meterFill"></div></div></div>
+        <div class="muted small">Chrome's speech recognizer always uses the system default input. Change it in macOS Sound settings (or Chrome's microphone setting) if the label above is wrong.</div>
+        <div class="confRow"><span class="muted">Confidence</span><div id="conf"><div id="confFill"></div></div><span id="confNum" class="muted">0%</span></div>
+        <div class="heard"><span class="muted">Hearing:</span> <span id="heard">–</span></div>
+        <div class="heard"><span class="muted">You are here:</span> <span id="where">–</span></div>
+        <div id="voiceMsg" class="warn-text"></div>
+      </div>
+    </div>
+
+    <div class="muted small keys">Shortcuts: <kbd>Space</kbd> play/pause · <kbd>↑</kbd>/<kbd>↓</kbd> speed (Shift = bigger steps) · <kbd>←</kbd>/<kbd>→</kbd> paragraph · <kbd>Home</kbd> top · <kbd>V</kbd> voice</div>
+  </section>
+</main>
+
+<div id="countOverlay"></div>
+<script type="module" src="/control/control.js"></script>
+</body>
+</html>

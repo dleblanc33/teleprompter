@@ -1,0 +1,165 @@
+// Transport-agnostic room logic. A "client" is any object with send(obj);
+// the manager sets client.role / client.room / client.info on it.
+
+import { sanitizeSettings, DEFAULT_SETTINGS } from '../shared/settings.js';
+
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I L O 0 1
+export const MAX_SCRIPT_CHARS = 500_000;
+
+export function normalizeRoom(s) {
+  return String(s ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 8);
+}
+
+const finite = (v, lo, hi, fallback) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
+};
+
+export class RoomManager {
+  constructor({ now = Date.now, random = Math.random, ttlMs = 24 * 3600e3 } = {}) {
+    this.now = now;
+    this.random = random;
+    this.ttlMs = ttlMs;
+    this.rooms = new Map();
+    this.nextId = 1;
+  }
+
+  createCode() {
+    for (let tries = 0; tries < 100; tries++) {
+      let c = '';
+      for (let i = 0; i < 5; i++) c += CODE_ALPHABET[Math.floor(this.random() * CODE_ALPHABET.length)];
+      if (!this.rooms.has(c)) return c;
+    }
+    throw new Error('could not allocate room code');
+  }
+
+  _room(code) {
+    let r = this.rooms.get(code);
+    if (!r) {
+      r = {
+        code,
+        clients: new Set(),
+        lastActive: this.now(),
+        snapshot: { script: '', settings: { ...DEFAULT_SETTINGS }, playback: null, countdown: null },
+      };
+      this.rooms.set(code, r);
+    }
+    return r;
+  }
+
+  _broadcast(room, obj, except = null) {
+    for (const c of room.clients) if (c !== except) c.send(obj);
+  }
+
+  _presence(room) {
+    const displays = [];
+    let controllers = 0;
+    for (const c of room.clients) {
+      if (c.role === 'display') displays.push({ id: c.id, w: c.info?.w ?? null, h: c.info?.h ?? null });
+      else controllers++;
+    }
+    const msg = { type: 'presence', displays, controllers };
+    for (const c of room.clients) if (c.role === 'controller') c.send(msg);
+  }
+
+  handle(client, msg) {
+    if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return;
+    if (msg.type === 'ping') return client.send({ type: 'pong', c: msg.c, s: this.now() });
+    if (msg.type === 'join') return this._join(client, msg);
+
+    const room = client.room && this.rooms.get(client.room);
+    if (!room) return;
+    room.lastActive = this.now();
+
+    if (client.role === 'display') {
+      if (msg.type === 'info') {
+        client.info = { w: finite(msg.w, 1, 20000, null), h: finite(msg.h, 1, 20000, null) };
+        this._presence(room);
+      }
+      return;
+    }
+
+    // controller messages
+    const snap = room.snapshot;
+    switch (msg.type) {
+      case 'state': {
+        const out = { type: 'state' };
+        if (typeof msg.script === 'string') {
+          snap.script = msg.script.slice(0, MAX_SCRIPT_CHARS);
+          out.script = snap.script;
+        }
+        if (msg.settings && typeof msg.settings === 'object') {
+          snap.settings = sanitizeSettings(msg.settings, snap.settings);
+          out.settings = snap.settings;
+        }
+        this._broadcast(room, out, client);
+        break;
+      }
+      case 'playback': {
+        const pb = {
+          type: 'playback',
+          playing: !!msg.playing,
+          wpm: finite(msg.wpm, 20, 600, 140),
+          pos: finite(msg.pos, 0, 1e7, 0),
+          t: this.now(), // authoritative timestamp; everyone converts via clock sync
+        };
+        if (msg.ease != null) pb.ease = finite(msg.ease, 0, 5000, 300);
+        snap.playback = pb;
+        this._broadcast(room, pb); // echo to sender too, so every view shares the same t
+        break;
+      }
+      case 'countdown': {
+        const n = msg.n == null ? null : finite(msg.n, 0, 60, null);
+        snap.countdown = n;
+        this._broadcast(room, { type: 'countdown', n }, client);
+        break;
+      }
+    }
+  }
+
+  _join(client, msg) {
+    this.leave(client);
+    const role = msg.role === 'controller' ? 'controller' : 'display';
+    let code = normalizeRoom(msg.room);
+    if (code.length < 4) {
+      if (role !== 'controller') return client.send({ type: 'error', error: 'bad-room' });
+      code = this.createCode();
+    }
+    const room = this._room(code);
+    client.id = client.id ?? this.nextId++;
+    client.role = role;
+    client.room = code;
+    client.info = role === 'display' ? { w: finite(msg.w, 1, 20000, null), h: finite(msg.h, 1, 20000, null) } : null;
+    room.clients.add(client);
+    room.lastActive = this.now();
+    client.send({
+      type: 'joined',
+      room: code,
+      role,
+      id: client.id,
+      serverTime: this.now(),
+      snapshot: room.snapshot,
+    });
+    this._presence(room);
+  }
+
+  leave(client) {
+    const room = client.room && this.rooms.get(client.room);
+    if (!room) return;
+    room.clients.delete(client);
+    client.room = null;
+    room.lastActive = this.now();
+    this._presence(room);
+  }
+
+  /** Drop empty rooms idle longer than ttl. */
+  sweep() {
+    const t = this.now();
+    for (const [code, r] of this.rooms) {
+      if (r.clients.size === 0 && t - r.lastActive > this.ttlMs) this.rooms.delete(code);
+    }
+  }
+}

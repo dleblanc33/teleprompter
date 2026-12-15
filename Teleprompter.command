@@ -1,0 +1,48 @@
+#!/bin/bash
+# Double-click to start the teleprompter server and open the controller in Chrome.
+# Close this window (or press Ctrl-C) to stop the server.
+cd "$(dirname "$0")" || exit 1
+
+open_controller() {
+  open -a "Google Chrome" "http://localhost:$1/control" 2>/dev/null || open "http://localhost:$1/control"
+}
+in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+# Find a port: reuse our own server if it is already running, else the first free port from 3000.
+PORT=""
+for p in $(seq "${START_PORT:-3000}" $((${START_PORT:-3000} + 30))); do
+  if in_use "$p"; then
+    if [ "$(curl -fs --max-time 1 "http://localhost:$p/health" 2>/dev/null)" = "teleprompter ok" ]; then
+      open_controller "$p"   # our server is already running here
+      exit 0
+    fi
+  else
+    PORT=$p
+    break
+  fi
+done
+if [ -z "$PORT" ]; then echo "No free port found between 3000 and 3030."; read -r -p "Press Return to close."; exit 1; fi
+
+# Prefer the Node bundled with the shared package (runtime/node); else use the system one.
+if [ -x ./runtime/node ]; then
+  NODE=./runtime/node
+elif command -v node >/dev/null 2>&1; then
+  NODE=node
+  [ -d node_modules ] || npm install --silent
+else
+  echo "Node.js is not installed. Install it from https://nodejs.org, then run this again."
+  read -r -p "Press Return to close."
+  exit 1
+fi
+
+PORT=$PORT HTTPS_PORT=$((PORT + 443)) "$NODE" server/index.js &
+SERVER=$!
+trap 'kill $SERVER 2>/dev/null' EXIT INT TERM HUP
+caffeinate -i -w $SERVER &   # keep the Mac awake while the server runs
+
+for _ in $(seq 1 50); do
+  [ "$(curl -fs --max-time 1 "http://localhost:$PORT/health" 2>/dev/null)" = "teleprompter ok" ] && break
+  sleep 0.1
+done
+open_controller "$PORT"
+wait $SERVER

@@ -1,0 +1,441 @@
+import { Connection } from '/lib/connection.js';
+import { Prompter } from '/lib/prompter.js';
+import { parseScript, paragraphJump, paragraphIndexAt, tokenIndexForWord, wordForToken } from '/shared/script.js';
+import { posAt, clamp } from '/shared/timing.js';
+import { DEFAULT_SETTINGS, sanitizeSettings } from '/shared/settings.js';
+import { VoiceFollower } from './voice.js';
+import qrcode from '/lib/vendor/qrcode.js';
+
+const $ = (id) => document.getElementById(id);
+const STORE = 'tp.v1';
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const normRoom = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+
+const SAMPLE = `Welcome to your teleprompter.
+
+Paste your own script into this box. Blank lines separate paragraphs, and you can jump between them with the left and right arrow keys.
+
+[Pause here] Text in square brackets is shown dimmed on the prompter and ignored by voice tracking, so it works well for stage directions.
+
+Press the space bar to start scrolling. Use the up and down arrows to change the speed, or turn on voice tracking and simply read aloud at your own pace.`;
+
+// ---- state -----------------------------------------------------------------
+const saved = (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } })();
+let script = typeof saved.script === 'string' ? saved.script : SAMPLE;
+let settings = sanitizeSettings(saved.settings, DEFAULT_SETTINGS);
+let wpm = clamp(Number(saved.wpm) || 140, 40, 320);
+let countdownSecs = [0, 3, 5, 10].includes(saved.countdown) ? saved.countdown : 0;
+let room = normRoom(saved.room);
+let parsed = parseScript(script);
+let model = { playing: false, wpm, pos: Number(saved.pos) || 0, t: 0, ease: 0 };
+let displays = [];
+let voiceOn = false;
+
+// ---- connection ------------------------------------------------------------
+const conn = new Connection({ role: 'controller', room });
+const clock = { serverNow: () => conn.serverNow() };
+const total = () => parsed.words.length;
+const currentPos = () => posAt(model, conn.serverNow(), total());
+
+function sendAll() {
+  conn.send({ type: 'state', script, settings });
+  sendPlayback({ playing: model.playing, ease: 0 });
+}
+
+function sendPlayback({ playing = model.playing, pos = currentPos(), ease } = {}) {
+  const w = clamp(wpm, 40, 320);
+  // optimistic local model so the UI/preview react instantly; the echo from the server replaces it
+  model = { playing, wpm: w, pos: clamp(pos, 0, total()), t: conn.serverNow(), ease };
+  prompter.setModel(model);
+  conn.send({ type: 'playback', playing, wpm: w, pos: model.pos, ease });
+  updateTransportUI();
+  scheduleSave();
+}
+
+conn
+  .on('status', (s) => {
+    const el = $('conn');
+    el.className = 'pill ' + (s === 'open' ? 'ok' : s === 'connecting' ? 'warn' : 'bad');
+    el.textContent = s === 'open' ? 'Connected' : s === 'connecting' ? 'Connecting…' : 'Disconnected, retrying…';
+  })
+  .on('joined', (m) => {
+    room = m.room;
+    $('room').value = room;
+    scheduleSave();
+    renderUrls();
+    sendAll(); // controller is authoritative: (re)publish everything on every (re)connect
+  })
+  .on('presence', (m) => {
+    displays = m.displays;
+    const n = displays.length;
+    $('displays').textContent = `${n} display${n === 1 ? '' : 's'}`;
+    $('displays').className = 'pill ' + (n ? 'ok' : '');
+    updatePreviewSize();
+  })
+  .on('playback', (m) => {
+    model = { playing: m.playing, wpm: m.wpm, pos: m.pos, t: m.t, ease: m.ease };
+    prompter.setModel(model);
+    updateTransportUI();
+  });
+
+// ---- preview ---------------------------------------------------------------
+const prompter = new Prompter($('preview'), clock);
+prompter.setSettings(settings);
+prompter.setContent(parsed);
+prompter.setModel(model);
+prompter.start();
+
+function updatePreviewSize() {
+  const d = displays.find((x) => x.w && x.h);
+  const w = d ? d.w : 1194;
+  const h = d ? d.h : 834;
+  const box = $('previewBox');
+  const scale = box.clientWidth / w;
+  const p = $('preview');
+  p.style.width = w + 'px';
+  p.style.height = h + 'px';
+  p.style.transform = `scale(${scale})`;
+  box.style.height = Math.round(h * scale) + 'px';
+}
+new ResizeObserver(updatePreviewSize).observe($('previewBox'));
+
+// ---- persistence -----------------------------------------------------------
+let saveTimer = null;
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 300);
+}
+function save() {
+  try {
+    localStorage.setItem(STORE, JSON.stringify({ script, settings, wpm, room, countdown: countdownSecs, pos: currentPos() }));
+  } catch { /* quota or private mode */ }
+}
+window.addEventListener('beforeunload', save);
+
+// ---- script ----------------------------------------------------------------
+const scriptEl = $('script');
+scriptEl.value = script;
+let scriptTimer = null;
+function onScriptChanged() {
+  script = scriptEl.value;
+  parsed = parseScript(script);
+  prompter.setContent(parsed);
+  voice.setScript(parsed.tokens.map((t) => t.norm));
+  $('wordCount').textContent = `${total()} words`;
+  conn.send({ type: 'state', script });
+  if (model.pos > total()) sendPlayback({ pos: total() });
+  updateTransportUI();
+  scheduleSave();
+}
+scriptEl.addEventListener('input', () => {
+  clearTimeout(scriptTimer);
+  scriptTimer = setTimeout(onScriptChanged, 250);
+});
+$('file').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  scriptEl.value = await f.text();
+  e.target.value = '';
+  manual();
+  onScriptChanged();
+  sendPlayback({ playing: false, pos: 0, ease: 0 });
+});
+$('clear').addEventListener('click', () => {
+  if (scriptEl.value && !confirm('Clear the script?')) return;
+  scriptEl.value = '';
+  manual();
+  onScriptChanged();
+  sendPlayback({ playing: false, pos: 0, ease: 0 });
+});
+
+// ---- room / pairing --------------------------------------------------------
+$('room').value = room;
+$('room').addEventListener('change', (e) => {
+  const code = normRoom(e.target.value);
+  e.target.value = code;
+  if (code.length >= 4) conn.join(code);
+});
+$('newRoom').addEventListener('click', () => {
+  let c = '';
+  for (let i = 0; i < 5; i++) c += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+  conn.join(c);
+});
+
+let info = null;
+fetch('/api/info').then((r) => r.json()).then((i) => { info = i; renderUrls(); }).catch(() => {});
+let qrIndex = 0; // which address the QR encodes (click an address to switch)
+function renderUrls() {
+  const box = $('urls');
+  if (!info) return;
+  box.replaceChildren();
+  const add = (text, cls) => {
+    const d = document.createElement('div');
+    d.textContent = text;
+    if (cls) d.className = cls;
+    box.appendChild(d);
+    return d;
+  };
+  const code = room ? `?room=${room}` : '';
+  if (!info.lan.length) return void add('No network address found. Connect this computer to Wi-Fi.', 'muted');
+  const urls = info.lan.map((ip) => (info.https ? `https://${ip}:${info.https}` : `http://${ip}:${info.http}`) + `/display${code}`);
+  qrIndex = Math.min(qrIndex, urls.length - 1);
+
+  // QR for the selected address; it changes whenever the room code changes.
+  const qr = qrcode(0, 'M');
+  qr.addData(urls[qrIndex]);
+  qr.make();
+  const img = document.createElement('img');
+  img.className = 'qr';
+  img.alt = 'QR code for the display address';
+  img.src = qr.createDataURL(8, 4);
+  box.appendChild(img);
+
+  urls.forEach((u, i) => {
+    const d = add(u, 'url' + (i === qrIndex ? ' sel' : ''));
+    if (urls.length > 1) {
+      d.title = 'Show the QR code for this address';
+      d.onclick = () => { qrIndex = i; renderUrls(); };
+    }
+  });
+  add('Scan with the iPad camera (or type the address into Safari), then tap Tap to start.' + (info.https ? '' : ' HTTPS is off, so Safari will not allow wake lock: set Auto-Lock to Never, or run "npm run cert".'), 'muted small');
+}
+
+// ---- transport -------------------------------------------------------------
+let cd = null; // countdown timer
+function cancelCountdown() {
+  if (!cd) return;
+  clearTimeout(cd);
+  cd = null;
+  $('countOverlay').textContent = '';
+  prompter.setCountdown(null);
+  conn.send({ type: 'countdown', n: null });
+}
+function startCountdown(n) {
+  cancelCountdown();
+  let left = n;
+  const tick = () => {
+    if (left > 0) {
+      conn.send({ type: 'countdown', n: left });
+      prompter.setCountdown(left);
+      $('countOverlay').textContent = left;
+      left--;
+      cd = setTimeout(tick, 1000);
+    } else {
+      cd = null;
+      $('countOverlay').textContent = '';
+      prompter.setCountdown(null);
+      conn.send({ type: 'countdown', n: null });
+      sendPlayback({ playing: true });
+    }
+  };
+  tick();
+  updateTransportUI();
+}
+
+/** Any manual action takes over from voice tracking immediately. */
+function manual() {
+  if (voiceOn) setVoice(false, 'Voice tracking turned off by manual control. Press V or use the switch to resume from here.');
+}
+
+function togglePlay() {
+  manual();
+  if (cd) return cancelCountdown();
+  if (model.playing) return sendPlayback({ playing: false });
+  const atEnd = currentPos() >= total() - 0.5;
+  if (atEnd) sendPlayback({ playing: false, pos: 0, ease: 0 });
+  if (countdownSecs > 0) startCountdown(countdownSecs);
+  else sendPlayback({ playing: true });
+}
+function setWpm(v) {
+  wpm = clamp(Math.round(v), 40, 320);
+  $('wpm').value = wpm;
+  $('wpmOut').textContent = wpm + ' wpm';
+  manual();
+  sendPlayback({});
+}
+function jumpTop() {
+  manual();
+  cancelCountdown();
+  sendPlayback({ playing: false, pos: 0, ease: 450 });
+}
+function jumpPara(dir) {
+  manual();
+  sendPlayback({ pos: paragraphJump(parsed, currentPos(), dir), ease: 450 });
+}
+
+$('play').addEventListener('click', togglePlay);
+$('top').addEventListener('click', jumpTop);
+$('prevPara').addEventListener('click', () => jumpPara(-1));
+$('nextPara').addEventListener('click', () => jumpPara(1));
+$('countdown').value = String(countdownSecs);
+$('countdown').addEventListener('change', (e) => { countdownSecs = Number(e.target.value); scheduleSave(); });
+$('wpm').value = wpm;
+$('wpmOut').textContent = wpm + ' wpm';
+$('wpm').addEventListener('input', (e) => setWpm(Number(e.target.value)));
+$('progress').addEventListener('click', (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  manual();
+  sendPlayback({ pos: ((e.clientX - r.left) / r.width) * total(), ease: 450 });
+});
+
+function updateTransportUI() {
+  const b = $('play');
+  const running = model.playing || !!cd;
+  b.textContent = cd ? '■ Cancel' : model.playing ? '❚❚ Pause' : '▶ Play';
+  b.classList.toggle('playing', running);
+}
+
+// ---- settings --------------------------------------------------------------
+const NUM = {
+  fontSize: (v) => v + ' px',
+  lineHeight: (v) => Number(v).toFixed(2),
+  margin: (v) => v + '%',
+  readLine: (v) => Math.round(v * 100) + '%',
+};
+let settingsTimer = null;
+function pushSettings() {
+  prompter.setSettings(settings);
+  clearTimeout(settingsTimer);
+  settingsTimer = setTimeout(() => conn.send({ type: 'state', settings }), 30);
+  scheduleSave();
+}
+for (const [k, fmt] of Object.entries(NUM)) {
+  const el = $(k);
+  el.value = settings[k];
+  $(k + 'Out').textContent = fmt(settings[k]);
+  el.addEventListener('input', () => {
+    settings = sanitizeSettings({ ...settings, [k]: Number(el.value) }, settings);
+    $(k + 'Out').textContent = fmt(settings[k]);
+    pushSettings();
+  });
+}
+for (const k of ['mirror', 'flip', 'marker']) {
+  const el = $(k);
+  el.checked = settings[k];
+  el.addEventListener('change', () => {
+    settings = { ...settings, [k]: el.checked };
+    pushSettings();
+  });
+}
+
+// ---- voice -----------------------------------------------------------------
+const voice = new VoiceFollower({
+  onMove: ({ tokenPos }) => {
+    if (!voiceOn) return;
+    sendPlayback({ playing: false, pos: wordForToken(parsed, tokenPos), ease: 650 });
+  },
+  onStatus: (s) => renderVoice(s),
+  onLevel: (l) => { $('meterFill').style.width = Math.round(l * 100) + '%'; },
+  onMic: (label) => { $('micLabel').textContent = label; },
+});
+voice.setScript(parsed.tokens.map((t) => t.norm));
+
+function setVoice(on, message = '') {
+  if (on && !VoiceFollower.supported) {
+    $('voiceMsg').textContent = 'Voice tracking needs Chrome (Web Speech API).';
+    $('voiceOn').checked = false;
+    return;
+  }
+  if (on === voiceOn) { $('voiceMsg').textContent = message; return; }
+  voiceOn = on;
+  $('voiceOn').checked = on;
+  $('voice').classList.toggle('off', !on);
+  $('voiceMsg').textContent = message;
+  if (on) {
+    cancelCountdown();
+    const pos = currentPos();
+    sendPlayback({ playing: false, pos, ease: 300 }); // hold; voice drives from here
+    voice.start(tokenIndexForWord(parsed, pos));
+  } else {
+    voice.stop();
+    $('voiceStatus').textContent = 'off';
+    $('voiceStatus').className = 'pill';
+    $('confFill').style.width = '0';
+    $('confNum').textContent = '0%';
+    $('heard').textContent = '–';
+    $('where').textContent = '–';
+    $('micLabel').textContent = '–';
+  }
+}
+$('voiceOn').addEventListener('change', (e) => setVoice(e.target.checked));
+$('voice').classList.add('off');
+
+const STATUS = {
+  tracking: ['tracking', 'ok'],
+  holding: ['holding', ''],
+  'off-script': ['off script, waiting', 'warn'],
+  error: ['error', 'bad'],
+};
+function renderVoice(s) {
+  const [text, cls] = STATUS[s.status] || ['…', ''];
+  const el = $('voiceStatus');
+  el.textContent = text;
+  el.className = 'pill ' + cls;
+  const pct = Math.round(clamp(s.confidence, 0, 1) * 100);
+  $('confFill').style.width = pct + '%';
+  $('confNum').textContent = pct + '%';
+  $('heard').textContent = s.heard || '…';
+  if (s.error) $('voiceMsg').textContent = s.error;
+  else if (voiceOn && !s.error && $('voiceMsg').textContent.startsWith('Recognizer')) $('voiceMsg').textContent = '';
+  if (!voiceOn && s.error) setVoice(false, s.error);
+  renderWhere(wordForToken(parsed, s.tokenPos));
+}
+function renderWhere(w) {
+  const el = $('where');
+  const words = parsed.words;
+  el.replaceChildren();
+  if (!words.length) return;
+  const a = Math.max(0, w - 6);
+  const b = Math.min(words.length, w + 5);
+  el.append((a > 0 ? '… ' : '') + words.slice(a, w).map((x) => x.text).join(' ') + ' ');
+  if (w < words.length) {
+    const m = document.createElement('mark');
+    m.textContent = words[w].text;
+    el.append(m, ' ' + words.slice(w + 1, b).map((x) => x.text).join(' ') + (b < words.length ? ' …' : ''));
+  }
+}
+
+// ---- progress / info (UI tick) ------------------------------------------------
+function tick() {
+  const pos = currentPos();
+  const n = total();
+  $('progressFill').style.width = (n ? (pos / n) * 100 : 0) + '%';
+  const para = paragraphIndexAt(parsed, pos) + 1;
+  const left = n ? Math.max(0, n - pos) / wpm * 60 : 0;
+  const mm = Math.floor(left / 60);
+  const ss = String(Math.floor(left % 60)).padStart(2, '0');
+  $('posInfo').textContent = `word ${Math.min(n, Math.floor(pos) + 1)} / ${n} · paragraph ${n ? para : 0} / ${parsed.paragraphs.length} · ${mm}:${ss} left at ${wpm} wpm`;
+  if (model.playing && pos >= n - 0.01) sendPlayback({ playing: false, pos: n }); // end of script
+  if (voiceOn) renderWhere(wordForToken(parsed, voice.tracker.pos));
+}
+setInterval(tick, 150);
+$('wordCount').textContent = `${total()} words`;
+
+// ---- keyboard --------------------------------------------------------------
+document.addEventListener('click', (e) => { if (e.target.closest('button')) e.target.closest('button').blur(); });
+window.addEventListener('keydown', (e) => {
+  const t = e.target;
+  const typing =
+    t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' ||
+    (t.tagName === 'INPUT' && !['range', 'checkbox', 'button'].includes(t.type));
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  const step = e.shiftKey ? 20 : 5;
+  const act = {
+    Space: togglePlay,
+    ArrowUp: () => setWpm(wpm + step),
+    ArrowDown: () => setWpm(wpm - step),
+    ArrowLeft: () => jumpPara(-1),
+    ArrowRight: () => jumpPara(1),
+    Home: jumpTop,
+    KeyV: () => setVoice(!voiceOn),
+  }[e.code];
+  if (!act) return;
+  e.preventDefault();
+  if (!e.repeat || e.code === 'ArrowUp' || e.code === 'ArrowDown') act();
+});
+window.addEventListener('keyup', (e) => {
+  const t = e.target;
+  if (e.code === 'Space' && !(t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type === 'text'))) e.preventDefault();
+});
+
+updateTransportUI();

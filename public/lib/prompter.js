@@ -1,0 +1,188 @@
+// Renders the script and scrolls it with a CSS transform driven by rAF.
+// Used by the iPad display and by the controller's live preview (same code => same wrapping).
+import { follow } from '/shared/timing.js';
+import { parseScript } from '/shared/script.js';
+import { DEFAULT_SETTINGS, sanitizeSettings } from '/shared/settings.js';
+
+export class Prompter {
+  /**
+   * @param {HTMLElement} root  element to render into (gets class tp-root)
+   * @param {{serverNow:()=>number}} clock
+   */
+  constructor(root, clock) {
+    this.root = root;
+    this.clock = clock;
+    root.classList.add('tp-root');
+    root.innerHTML =
+      '<div class="tp-wrap"><div class="tp-inner"><div class="tp-text"></div></div>' +
+      '<div class="tp-marker"></div><div class="tp-count"></div></div>';
+    this.wrap = root.querySelector('.tp-wrap');
+    this.inner = root.querySelector('.tp-inner');
+    this.text = root.querySelector('.tp-text');
+    this.marker = root.querySelector('.tp-marker');
+    this.countEl = root.querySelector('.tp-count');
+
+    this.parsed = parseScript('');
+    this.settings = { ...DEFAULT_SETTINGS };
+    this.model = { playing: false, wpm: 140, pos: 0, t: 0, ease: 0 };
+    this.cur = null; // displayed position (words)
+    this.xs = []; // knot word positions (line centres)
+    this.ys = []; // knot y (px, line centre)
+    this.spans = [];
+    this._lastY = NaN;
+    this._lastFrame = 0;
+    this._running = false;
+
+    this._applySettings();
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => this.resize()).observe(root);
+    }
+    window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
+    document.fonts?.ready?.then(() => this._measure());
+  }
+
+  get total() {
+    return this.parsed.words.length;
+  }
+
+  setContent(textOrParsed) {
+    this.parsed = typeof textOrParsed === 'string' ? parseScript(textOrParsed) : textOrParsed;
+    this._render();
+  }
+
+  setSettings(s) {
+    this.settings = sanitizeSettings(s, this.settings);
+    this._applySettings();
+    this._measure();
+  }
+
+  setModel(m) {
+    this.model = { ...m };
+  }
+
+  setCountdown(n) {
+    if (n == null || n <= 0) {
+      this.countEl.classList.remove('on');
+      return;
+    }
+    this.countEl.textContent = String(Math.ceil(n));
+    this.countEl.classList.add('on');
+  }
+
+  resize() {
+    this._applySettings();
+    this._measure();
+  }
+
+  start() {
+    if (this._running) return;
+    this._running = true;
+    this._lastFrame = 0;
+    const frame = (ts) => {
+      if (!this._running) return;
+      const dt = this._lastFrame ? (ts - this._lastFrame) / 1000 : 0;
+      this._lastFrame = ts;
+      this.cur = follow(this.cur, this.model, this.clock.serverNow(), dt, this.total);
+      this._paint();
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  stop() {
+    this._running = false;
+  }
+
+  _applySettings() {
+    const s = this.settings;
+    const w = this.root.clientWidth || 1;
+    const h = this.root.clientHeight || 1;
+    const st = this.root.style;
+    st.setProperty('--tp-fs', s.fontSize + 'px');
+    st.setProperty('--tp-lh', String(s.lineHeight));
+    st.setProperty('--tp-margin', s.margin + '%');
+    st.setProperty('--tp-vmin', Math.min(w, h) / 100 + 'px');
+    this.wrap.style.transform = `scale(${s.mirror ? -1 : 1}, ${s.flip ? -1 : 1})`;
+    this.marker.style.top = s.readLine * h + 'px';
+    this.marker.classList.toggle('on', !!s.marker);
+    this._lastY = NaN;
+  }
+
+  _render() {
+    const { words, lines } = this.parsed;
+    const frag = document.createDocumentFragment();
+    this.spans = new Array(words.length);
+    for (const line of lines) {
+      if (line.blank) {
+        const g = document.createElement('div');
+        g.className = 'gap';
+        frag.appendChild(g);
+        continue;
+      }
+      const p = document.createElement('p');
+      for (let i = line.start; i < line.end; i++) {
+        const sp = document.createElement('span');
+        sp.textContent = words[i].text;
+        if (!words[i].spoken) sp.className = 'aside';
+        this.spans[i] = sp;
+        p.appendChild(sp);
+        if (i < line.end - 1) p.appendChild(document.createTextNode(' '));
+      }
+      frag.appendChild(p);
+    }
+    this.text.replaceChildren(frag);
+    this._measure();
+  }
+
+  /** Build the position -> y map: one knot per visual line, at the line's centre. */
+  _measure() {
+    const xs = [];
+    const ys = [];
+    const spans = this.spans;
+    let i = 0;
+    while (i < spans.length) {
+      const a = i;
+      const top = spans[a].offsetTop;
+      let j = a;
+      while (j + 1 < spans.length && Math.abs(spans[j + 1].offsetTop - top) < 3) {
+        // do not merge across source lines: a new <p> starts at a new offsetTop anyway
+        if (spans[j + 1].parentNode !== spans[a].parentNode) break;
+        j++;
+      }
+      xs.push((a + j + 1) / 2);
+      ys.push(top + spans[a].offsetHeight / 2);
+      i = j + 1;
+    }
+    this.xs = xs;
+    this.ys = ys;
+    this._lastY = NaN;
+    if (this.cur != null) this._paint();
+  }
+
+  yAt(pos) {
+    const { xs, ys } = this;
+    const n = xs.length;
+    if (!n) return 0;
+    if (pos <= xs[0]) return ys[0];
+    if (pos >= xs[n - 1]) return ys[n - 1];
+    let lo = 0;
+    let hi = n - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (xs[mid] <= pos) lo = mid;
+      else hi = mid;
+    }
+    const f = (pos - xs[lo]) / (xs[hi] - xs[lo]);
+    return ys[lo] + f * (ys[hi] - ys[lo]);
+  }
+
+  _paint() {
+    if (this.cur == null) return;
+    const dpr = window.devicePixelRatio || 1;
+    const readY = this.settings.readLine * (this.root.clientHeight || 1);
+    const y = Math.round((readY - this.yAt(this.cur)) * dpr) / dpr;
+    if (y === this._lastY) return;
+    this._lastY = y;
+    this.inner.style.transform = `translate3d(0, ${y}px, 0)`;
+  }
+}

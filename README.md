@@ -1,0 +1,127 @@
+# Teleprompter
+
+A web teleprompter in two parts, served by one small Node app:
+
+- **`/display`**: full-screen, black-and-white prompter for an iPad in a teleprompter rig. You never touch it after the first tap.
+- **`/control`**: the controller, in Chrome on your computer. Script editor, playback, settings, live preview, voice tracking.
+
+They pair with a short **room code** and stay in sync over WebSockets.
+
+## Run it
+
+Requires Node 20 or newer.
+
+```bash
+npm install
+npm start
+```
+
+The server prints two addresses:
+
+```
+Controller (this computer):  http://localhost:3000/control
+iPad display:                http://192.168.1.20:3000/display
+```
+
+It works with no internet; the computer and iPad only need to be on the same Wi-Fi network.
+
+### Turn on HTTPS (recommended, one time)
+
+Safari only allows the **Screen Wake Lock** API on HTTPS pages, and wake lock is what keeps the iPad awake. To serve HTTPS on your LAN:
+
+```bash
+brew install mkcert      # macOS; see scripts/cert.js output for other systems
+npm run cert
+npm start
+```
+
+`npm run cert` creates `certs/cert.pem` and `certs/key.pem` for your computer's LAN addresses, and prints the one-time steps to make the iPad trust the certificate (AirDrop the mkcert root certificate to the iPad, install it, then turn on full trust under Settings → General → About → Certificate Trust Settings). When `certs/` exists the server also listens on HTTPS port 3443 and prints an `https://…:3443/display` address.
+
+Without HTTPS everything still works. The display falls back to a best-effort hidden-video trick to stay awake, but set **Auto-Lock to Never** on the iPad to be safe. If your computer's IP changes (new network), re-run `npm run cert`.
+
+Keep using `http://localhost:3000/control` for the controller. Chrome treats localhost as secure, so the microphone works.
+
+Environment variables: `PORT` (default 3000), `HTTPS_PORT` (3443), `HOST` (0.0.0.0), `CERT_DIR`.
+
+## Pair the iPad and the computer
+
+1. Open the controller. The **Pair the iPad** box shows a QR code and the display address, both with the room code included. The QR changes whenever the room code changes.
+2. On the iPad, scan the QR code with the camera (or type the address into Safari). The status line should say "Connected".
+3. Tap **Tap to start**. This enters full screen and requests wake lock. It is the only touch the iPad needs.
+4. The controller shows "1 display" and the preview takes the iPad's exact screen size, so line wrapping matches.
+
+You can pair several displays to the same room; they all follow the controller. If you open `/display` without a room code, type the code on the start screen once. It is remembered.
+
+### Add to the Home Screen (optional)
+
+In Safari: Share → **Add to Home Screen**. The icon opens the display full screen with no Safari chrome, and the app remembers your room code (the controller's code is stable, so you only do this once).
+
+## Using the controller
+
+| Control | What it does |
+|---|---|
+| Script box / Import .txt | Paste or load a script. Blank lines separate paragraphs. `[Bracketed text]` shows dimmed and is skipped by voice tracking. |
+| Play, Top, ◀ ¶ / ¶ ▶ | Start/pause, jump to top, back/forward a paragraph |
+| Countdown | Optional 3/5/10 s countdown (shown on the iPad too) before each start from paused |
+| Speed | Words per minute |
+| Font size, line height, margins, reading position | Applied live to the iPad |
+| Mirror horizontal / Flip vertical | For teleprompter glass |
+| Reading-line marker | Subtle arrow and line at the reading position (off by default) |
+| Preview | Exactly what the iPad shows; the bar underneath is your place in the script (click to jump) |
+
+Keyboard: `Space` play/pause · `↑`/`↓` speed (Shift = bigger steps) · `←`/`→` paragraph · `Home` top · `V` voice. Shortcuts are ignored while you type in the script box. The script and settings are saved in this browser automatically.
+
+## Voice tracking
+
+Turn on **Follow my voice** (Chrome only; uses the Web Speech API, which sends audio to Google's speech service, so it needs internet even though the rest of the app does not).
+
+- It matches what it hears against a window just ahead of your position, tolerating skipped words, small wording changes and short ad-libs.
+- Small moves are cheap; big jumps need strong evidence (several matching content words). Single common words never move it.
+- The display eases to the new position rather than snapping. If you pause it holds still. If you go off script it waits, widening its search the longer you are away, and catches up when you return to the script.
+- The controller shows what it hears, where it thinks you are (highlighted word), a confidence meter and the recognizer state. If Chrome's recognizer stops on its own, it restarts automatically.
+- **Manual controls always win.** Play/pause, speed, top, paragraph jumps and clicking the progress bar turn voice tracking off immediately and take over from the current spot. Turn it back on any time (switch or `V`) and it resumes from where you are.
+
+**Microphone note:** Chrome's recognizer always uses the system default input. A page cannot choose a different device for it, so there is no in-app picker. The panel shows the default mic's name and a live level meter; change the input in macOS Sound settings. Use a lavalier or headset mic close to the speaker, since recognition quality depends on it far more than anything else. If you use an external mic with the iPad (for example a recording), that has no effect on voice tracking, which listens through the computer.
+
+## iPad setup tips
+
+- **Auto-Lock → Never** (Settings → Display & Brightness) during use. Wake lock does this while the page is open, but this is the safety net.
+- **Guided Access** (Settings → Accessibility → Guided Access) stops accidental touches and exits: triple-click the top/Home button on the display page, tap Start. With Guided Access on, the display ignores all touches.
+- Turn on **Do Not Disturb** so notifications do not appear over the text.
+- Lock rotation or set the orientation you want before tapping Tap to start.
+- Raise brightness to maximum for teleprompter glass.
+- Keep the iPad plugged in.
+
+## Deploy to the internet (optional)
+
+The same app runs on any host that supports Node and long-lived WebSockets (Fly.io, Render, Railway, a VPS). Do not use serverless-only hosts such as Vercel or Netlify. Set `PORT` if the host requires it; the host's TLS provides HTTPS, so no `certs/` are needed. Note that anyone who knows a room code can control that room; there is no password. Rooms live in server memory and are discarded after 24 hours idle; the controller republishes the script whenever it connects.
+
+## How it works
+
+- **Authoritative state** lives in the controller; the server stores the latest snapshot per room so a display that reconnects catches up immediately.
+- **Position** is a fractional word index, so devices with different layouts agree. The controller sends `{playing, wpm, pos, t}` only when something changes, plus a periodic sync; `t` is stamped by the server and every device converts with a ping/pong clock-offset estimate.
+- **Smooth scrolling:** the display animates with `requestAnimationFrame` and `transform: translate3d` (no native scrolling, so no scroll bars). Each frame advances by the playback velocity and decays any error toward the latest model exponentially, so drift corrections and jumps glide.
+- **Reconnects:** both pages reconnect with back-off, detect dead sockets via heartbeat, and reconnect immediately when the page wakes.
+
+## Tests
+
+```bash
+npm test
+```
+
+Covers the timing/clock-sync math, script parsing, the fuzzy matcher (skips, ad-libs, recognizer errors, weak matches not jumping, off-script recovery, confidence), room logic, and an end-to-end WebSocket test against the real server.
+
+## Layout
+
+```
+server/    index.js (HTTP/HTTPS + WebSocket), rooms.js (room logic)
+shared/    script.js, timing.js, matcher.js, settings.js (used by browser and tests)
+public/    display/, control/, lib/ (prompter renderer, connection), icons/
+scripts/   cert.js (mkcert helper), make-icons.js
+test/      node:test suites
+```
+
+## Known limits
+
+- Not tested on a physical iPad in this build; the iPad-specific behavior (Fullscreen API, wake lock, Home Screen mode, the no-HTTPS wake fallback) follows Safari's documented behavior and needs a real-device check. On iPadOS the Fullscreen API may be unavailable for some pages; the Home Screen app is the reliable full-screen route.
+- Voice tracking quality depends on Chrome's recognizer. Numbers ("20" vs "twenty") and homophones can read as mismatches, which the matcher tolerates but cannot fix.
