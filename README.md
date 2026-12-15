@@ -91,7 +91,7 @@ Use the **Color** buttons above the script box. With text selected, the color ap
 
 The buttons write simple tags into the script, which you can also type by hand: `{yellow}Host line.{/}` and `{cyan}Guest line.{/}`. A tag applies until the next tag, `{/}` returns to white, and `{#ff8800}` style hex colors work. Colors: yellow, cyan, green, orange, pink, red, blue, purple. The tags never show on the iPad and don't affect word counts or voice tracking.
 
-Keyboard: `Space` play/pause · `↑`/`↓` speed (Shift = bigger steps) · `←`/`→` paragraph · `Home` top · `V` voice. Shortcuts are ignored while you type in the script box. The script and settings are saved in this browser automatically.
+Keyboard: `Space` play/pause · `↑`/`↓` speed (Shift = bigger steps) · `←`/`→` paragraph · `Home` or `Enter` top · `V` voice. Shortcuts are ignored while you type in the script box. The script and settings are saved in this browser automatically.
 
 ## Voice tracking
 
