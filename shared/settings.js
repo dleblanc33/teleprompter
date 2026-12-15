@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   flip: false,
   marker: false,
   touch: true, // the display lets you drag the text with a finger
+  touchSpeed: 2, // how far the text moves per unit of finger movement (and how far a flick carries)
 });
 export const DEFAULT_WPM = 130; // a comfortable presenting pace
 
@@ -18,6 +19,7 @@ const LIMITS = {
   lineHeight: [1, 3],
   margin: [0, 40],
   readLine: [0.1, 0.9],
+  touchSpeed: [1, 4],
 };
 
 const num = (v, [lo, hi], fallback) => {

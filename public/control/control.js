@@ -367,6 +367,7 @@ const NUM = {
   lineHeight: (v) => Number(v).toFixed(2),
   margin: (v) => v + '%',
   readLine: (v) => Math.round(v * 100) + '%',
+  touchSpeed: (v) => '×' + Number(v).toFixed(1),
 };
 let settingsTimer = null;
 function pushSettings() {
