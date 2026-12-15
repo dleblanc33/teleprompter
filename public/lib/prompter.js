@@ -8,8 +8,10 @@ export class Prompter {
   /**
    * @param {HTMLElement} root  element to render into (gets class tp-root)
    * @param {{serverNow:()=>number}} clock
+   * @param {{ignoreFlip?:boolean}} opts ignoreFlip: never mirror/flip (controller preview stays readable)
    */
-  constructor(root, clock) {
+  constructor(root, clock, { ignoreFlip = false } = {}) {
+    this.ignoreFlip = ignoreFlip;
     this.root = root;
     this.clock = clock;
     root.classList.add('tp-root');
@@ -102,7 +104,9 @@ export class Prompter {
     st.setProperty('--tp-lh', String(s.lineHeight));
     st.setProperty('--tp-margin', s.margin + '%');
     st.setProperty('--tp-vmin', Math.min(w, h) / 100 + 'px');
-    this.wrap.style.transform = `scale(${s.mirror ? -1 : 1}, ${s.flip ? -1 : 1})`;
+    const mx = !this.ignoreFlip && s.mirror ? -1 : 1;
+    const fy = !this.ignoreFlip && s.flip ? -1 : 1;
+    this.wrap.style.transform = `scale(${mx}, ${fy})`;
     this.marker.style.top = s.readLine * h + 'px';
     this.marker.classList.toggle('on', !!s.marker);
     this._lastY = NaN;

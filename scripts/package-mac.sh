@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds dist/Teleprompter-mac-arm64.zip: a self-contained package (bundled Node) that
+# Builds dist/Teleprompter-<version>-mac-arm64.zip: a self-contained package (bundled Node) that
 # runs on Apple Silicon Macs with no installs. Usage: bash scripts/package-mac.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,6 +25,10 @@ cp "$WORK/node-$NODE_VERSION-$ARCH/bin/node" "$STAGE/runtime/node"
 cp -R server shared public package.json package-lock.json Teleprompter.command "$STAGE/"
 cp README.md "$STAGE/README.md"
 (cd "$STAGE" && npm ci --omit=dev --silent)
+VERSION=$(node -p "require('./package.json').version")
+COMMIT=$(git describe --always --dirty 2>/dev/null || echo "")
+printf '{"commit":"%s","built":"%s"}\n' "$COMMIT" "$(date +%Y-%m-%d)" > "$STAGE/build.json"
+ZIP="dist/Teleprompter-$VERSION-mac-arm64.zip"
 cat > "$STAGE/READ ME FIRST.txt" <<'TXT'
 Teleprompter (Apple Silicon Macs)
 
@@ -37,6 +41,6 @@ If macOS says it can't be opened, run once in Terminal:  xattr -dr com.apple.qua
 TXT
 
 mkdir -p dist
-rm -f dist/Teleprompter-mac-arm64.zip
-(cd "$WORK" && zip -qry "$OLDPWD/dist/Teleprompter-mac-arm64.zip" Teleprompter)
-ls -lh dist/Teleprompter-mac-arm64.zip
+rm -f "$ZIP"
+(cd "$WORK" && zip -qry "$OLDPWD/$ZIP" Teleprompter)
+ls -lh "$ZIP"

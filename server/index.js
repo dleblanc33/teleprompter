@@ -4,12 +4,28 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import { RoomManager, normalizeRoom } from './rooms.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
 const SHARED = path.join(ROOT, 'shared');
+
+/** Version info: package.json version + build.json (written by the packaging script) or git. */
+export function versionInfo() {
+  const read = (f) => {
+    try { return JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')); } catch { return {}; }
+  };
+  const out = { version: read('package.json').version || '0.0.0', ...pick(read('build.json')) };
+  if (!out.commit) {
+    try {
+      out.commit = execFileSync('git', ['describe', '--always', '--dirty'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    } catch { /* not a git checkout */ }
+  }
+  return out;
+}
+const pick = (b) => ({ commit: b.commit, built: b.built });
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -49,6 +65,8 @@ function resolveStatic(urlPath) {
   if (full !== base && !full.startsWith(base + path.sep)) return null;
   return full;
 }
+
+const BUILD = versionInfo();
 
 export function createApp({ publicUrls = () => ({}) } = {}) {
   const rooms = new RoomManager();
@@ -101,7 +119,7 @@ export function createApp({ publicUrls = () => ({}) } = {}) {
     }
     if (u.pathname === '/health') return send(200, 'teleprompter ok');
     if (u.pathname === '/api/info') {
-      return send(200, JSON.stringify({ lan: lanAddresses(), ...publicUrls() }), TYPES['.json']);
+      return send(200, JSON.stringify({ lan: lanAddresses(), build: BUILD, ...publicUrls() }), TYPES['.json']);
     }
     if (u.pathname === '/manifest.webmanifest') {
       const room = normalizeRoom(u.searchParams.get('room'));
@@ -221,7 +239,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     throw err;
   }
   const ips = lanAddresses();
-  console.log('\nTeleprompter server running\n');
+  console.log(`\nTeleprompter server running (v${BUILD.version}${BUILD.commit ? ' ' + BUILD.commit : ''})\n`);
   console.log(`  Controller (this computer):  http://localhost:${s.port}/control`);
   for (const ip of ips) {
     if (s.httpsPort) console.log(`  iPad display:                https://${ip}:${s.httpsPort}/display`);
