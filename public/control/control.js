@@ -181,8 +181,13 @@ $('file').addEventListener('change', async (e) => {
   onScriptChanged();
   sendPlayback({ playing: false, pos: 0, ease: 0 });
 });
-$('clear').addEventListener('click', () => {
-  if (scriptEl.value && !confirm('Clear the script?')) return;
+$('clear').addEventListener('click', async () => {
+  if (scriptEl.value && !(await confirmDialog({
+    title: 'Clear the script?',
+    message: 'This removes all the text from the editor. Scripts you have saved are not affected.',
+    okText: 'Clear',
+    danger: true,
+  }))) return;
   scriptEl.value = '';
   manual();
   onScriptChanged();
@@ -719,6 +724,12 @@ async function refreshLibrary() {
       meta.className = 'meta';
       meta.textContent = `${it.words} words · ${new Date(it.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`;
       info.append(nm, meta);
+      // Clicking the name (or pressing Enter on it) opens the script, like the Open button.
+      info.tabIndex = 0;
+      info.setAttribute('role', 'button');
+      info.title = `Open “${it.name}”`;
+      info.addEventListener('click', () => openScript(it.id));
+      info.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openScript(it.id); } });
       const open = document.createElement('button');
       open.textContent = 'Open';
       open.addEventListener('click', () => openScript(it.id));
@@ -736,7 +747,14 @@ async function refreshLibrary() {
 }
 
 async function openScript(id) {
-  if (id !== curId && isDirty() && !confirm('Open this script? Unsaved changes to the current script will be lost.')) return;
+  if (isDirty() && !(await confirmDialog({
+    title: id === curId ? 'Revert to the saved version?' : 'Open this script?',
+    message: id === curId
+      ? 'You have unsaved changes to this script. Reopening it will discard them.'
+      : 'You have unsaved changes to the current script. Opening another script will discard them.',
+    okText: id === curId ? 'Discard changes' : 'Discard changes and open',
+    danger: true,
+  }))) return;
   try {
     const r = await libApi('GET', `/api/scripts/${id}`);
     scriptEl.value = r.text;
@@ -772,7 +790,12 @@ async function saveScript(asNew) {
 }
 
 async function deleteScript(it) {
-  if (!confirm(`Delete “${it.name}”? This cannot be undone.`)) return;
+  if (!(await confirmDialog({
+    title: `Delete “${it.name}”?`,
+    message: 'This permanently deletes the saved script. It cannot be undone.',
+    okText: 'Delete',
+    danger: true,
+  }))) return;
   try {
     await libApi('DELETE', `/api/scripts/${it.id}`);
     if (it.id === curId) { curId = null; curName = ''; savedHash = null; updateScriptName(); scheduleSave(); }
@@ -794,3 +817,27 @@ window.addEventListener('keydown', (e) => {
   }
 });
 updateScriptName();
+
+// ---- in-app confirmation dialog --------------------------------------------------
+// Escape or a click outside cancels; for destructive actions the safe button has focus.
+function confirmDialog({ title, message, okText = 'OK', cancelText = 'Cancel', danger = false }) {
+  return new Promise((resolve) => {
+    const d = $('dlg');
+    $('dlgTitle').textContent = title;
+    $('dlgMsg').textContent = message;
+    $('dlgOk').textContent = okText;
+    $('dlgOk').classList.toggle('danger', danger);
+    $('dlgCancel').textContent = cancelText;
+    d.returnValue = '';
+    const onClose = () => {
+      d.removeEventListener('close', onClose);
+      d.removeEventListener('click', onBackdrop);
+      resolve(d.returnValue === 'ok');
+    };
+    const onBackdrop = (e) => { if (e.target === d) d.close('cancel'); };
+    d.addEventListener('close', onClose);
+    d.addEventListener('click', onBackdrop);
+    d.showModal();
+    (danger ? $('dlgCancel') : $('dlgOk')).focus();
+  });
+}
