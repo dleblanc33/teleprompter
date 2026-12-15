@@ -4,10 +4,10 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { defaultDataDir } from '../server/library.js';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dir = path.join(root, 'certs');
+// Saved in the shared data folder (next to your scripts) so every copy of the app finds it.
+const dir = process.env.CERT_DIR || path.join(defaultDataDir(), 'certs');
 
 if (spawnSync('mkcert', ['-help'], { stdio: 'ignore' }).error) {
   console.log(`mkcert is not installed.
@@ -28,7 +28,9 @@ execFileSync('mkcert', ['-cert-file', path.join(dir, 'cert.pem'), '-key-file', p
 const caroot = execFileSync('mkcert', ['-CAROOT']).toString().trim();
 
 console.log(`
-Certificate written to certs/ for: ${[...new Set(names)].join(', ')}
+Certificate saved in:
+  ${dir}
+(every copy of the app on this computer finds it there) for: ${[...new Set(names)].join(', ')}
 
 ONE-TIME iPad setup (so Safari trusts this certificate):
   1. Send this file to the iPad (AirDrop, email, or iCloud Drive):
@@ -37,5 +39,5 @@ ONE-TIME iPad setup (so Safari trusts this certificate):
   3. Settings > General > About > Certificate Trust Settings > turn ON full trust for the mkcert root.
 
 Your computer's IP can change with the network; re-run "npm run cert" if the iPad can't connect.
-Restart the server ("npm start") to pick up the certificate. Keep certs/ private; never share rootCA-key.pem.
+Restart the server ("npm start") to pick up the certificate. Keep that folder private; never share rootCA-key.pem.
 `);

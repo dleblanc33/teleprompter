@@ -81,6 +81,12 @@ conn
     updatePreviewSize();
   })
   .on('layout', (m) => { layoutMsg = m; applyLayout(); })
+  .on('scrub', (m) => {
+    // The iPad's finger moved the text: pause, leave voice tracking, and follow it.
+    manual();
+    if (cd) cancelCountdown();
+    sendPlayback({ playing: false, pos: m.pos, ease: 0 });
+  })
   .on('playback', (m) => {
     model = { playing: m.playing, wpm: m.wpm, pos: m.pos, t: m.t, ease: m.ease };
     prompter.setModel(model);
@@ -374,7 +380,7 @@ function syncSettingInputs() {
     $(k).value = settings[k];
     $(k + 'Out').textContent = fmt(settings[k]);
   }
-  for (const k of ['mirror', 'flip', 'marker']) $(k).checked = settings[k];
+  for (const k of ['mirror', 'flip', 'marker', 'touch']) $(k).checked = settings[k];
 }
 for (const [k, fmt] of Object.entries(NUM)) {
   $(k).addEventListener('input', () => {
@@ -383,7 +389,7 @@ for (const [k, fmt] of Object.entries(NUM)) {
     pushSettings();
   });
 }
-for (const k of ['mirror', 'flip', 'marker']) {
+for (const k of ['mirror', 'flip', 'marker', 'touch']) {
   $(k).addEventListener('change', () => {
     settings = { ...settings, [k]: $(k).checked };
     pushSettings();

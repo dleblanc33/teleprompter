@@ -224,6 +224,32 @@ export class Prompter {
     return this.xs[lo];
   }
 
+  /** Inverse of yAt: the word position whose line centre sits at content-y `y`. */
+  posAtY(y) {
+    const { xs, ys } = this;
+    const n = xs.length;
+    if (!n) return 0;
+    if (y <= ys[0]) return xs[0];
+    if (y >= ys[n - 1]) return xs[n - 1];
+    let lo = 0;
+    let hi = n - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (ys[mid] <= y) lo = mid;
+      else hi = mid;
+    }
+    const f = (y - ys[lo]) / (ys[hi] - ys[lo]);
+    return xs[lo] + f * (xs[hi] - xs[lo]);
+  }
+
+  /** Jump (no easing) to a position and hold there, e.g. while a finger drags the text. */
+  holdAt(pos) {
+    const p = Math.min(this.total, Math.max(0, pos));
+    this.model = { playing: false, wpm: this.model.wpm, pos: p, t: this.clock.serverNow(), ease: 0 };
+    this.cur = p;
+    this._paint();
+  }
+
   yAt(pos) {
     const { xs, ys } = this;
     const n = xs.length;

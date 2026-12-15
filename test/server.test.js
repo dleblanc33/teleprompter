@@ -61,3 +61,14 @@ test('cross-site WebSocket origins are refused', async (t) => {
   const ok = await open(s.port, `http://127.0.0.1:${s.port}`);
   ok.close();
 });
+
+test('readCerts finds a certificate in the data folder', async () => {
+  const { readCerts } = await import('../server/index.js');
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tp-data-'));
+  fs.mkdirSync(path.join(dataDir, 'certs'));
+  fs.writeFileSync(path.join(dataDir, 'certs', 'cert.pem'), 'c');
+  fs.writeFileSync(path.join(dataDir, 'certs', 'key.pem'), 'k');
+  const c = readCerts(dataDir);
+  assert.equal(c.dir, path.join(dataDir, 'certs'));
+  assert.equal(c.cert.toString(), 'c');
+});

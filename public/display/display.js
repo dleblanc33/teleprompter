@@ -49,7 +49,10 @@ conn
     if (m.settings) prompter.setSettings(m.settings);
     if (typeof m.script === 'string') prompter.setContent(m.script);
   })
-  .on('playback', (m) => prompter.setModel(m))
+  .on('playback', (m) => {
+    if (drag || performance.now() < ignorePlaybackUntil) return; // our own finger is in charge
+    prompter.setModel(m);
+  })
   .on('countdown', (m) => prompter.setCountdown(m.n));
 
 // Report our real viewport so the controller preview matches wrapping exactly.
@@ -141,6 +144,40 @@ $('go').addEventListener('click', async () => {
   prompter.resize();
   reportInfo();
 });
+
+// --- Touch scrolling: drag the text with a finger; the controller follows and takes over -----
+let drag = null;
+let ignorePlaybackUntil = 0;
+let lastScrubSent = 0;
+const sendScrub = (pos, end) => conn.send({ type: 'scrub', pos, end });
+document.addEventListener('touchstart', (e) => {
+  if (!started || !prompter.settings.touch || e.touches.length !== 1 || !prompter.lineStarts.length) return;
+  drag = { y0: e.touches[0].clientY, yc0: prompter.yAt(prompter.cur ?? 0), moved: false };
+}, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  if (!drag || e.touches.length !== 1) return;
+  // The text follows the finger. Mirror/flip change screen direction, so undo them.
+  const dy = (e.touches[0].clientY - drag.y0) * (prompter.settings.flip ? -1 : 1);
+  if (!drag.moved && Math.abs(dy) < 6) return; // a tap is not a scroll
+  drag.moved = true;
+  const pos = prompter.posAtY(drag.yc0 - dy);
+  prompter.holdAt(pos);
+  const now = performance.now();
+  if (now - lastScrubSent > 40) {
+    lastScrubSent = now;
+    sendScrub(pos, false);
+  }
+}, { passive: true });
+const endDrag = () => {
+  if (!drag) return;
+  const moved = drag.moved;
+  drag = null;
+  if (!moved) return;
+  ignorePlaybackUntil = performance.now() + 500; // let the controller's echoes of the drag settle
+  sendScrub(prompter.cur, true);
+};
+document.addEventListener('touchend', endDrag);
+document.addEventListener('touchcancel', endDrag);
 
 // Never let the page scroll, zoom or bounce.
 for (const ev of ['touchmove', 'gesturestart', 'gesturechange', 'wheel']) {

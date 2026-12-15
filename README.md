@@ -35,13 +35,13 @@ npm run cert
 npm start
 ```
 
-`npm run cert` creates `certs/cert.pem` and `certs/key.pem` for your computer's LAN addresses, and prints the one-time steps to make the iPad trust the certificate (AirDrop the mkcert root certificate to the iPad, install it, then turn on full trust under Settings → General → About → Certificate Trust Settings). When `certs/` exists the server also listens on HTTPS port 3443 and prints an `https://…:3443/display` address.
+`npm run cert` creates `cert.pem` and `key.pem` in a `certs` folder inside the shared data folder (`~/Library/Application Support/Teleprompter/` on a Mac, next to your saved scripts), so every copy of the app on that computer finds them. It covers your computer's LAN addresses, and prints the one-time steps to make the iPad trust the certificate (AirDrop the mkcert root certificate to the iPad, install it, then turn on full trust under Settings → General → About → Certificate Trust Settings). When a certificate is found the server also listens on HTTPS port 3443 and prints an `https://…:3443/display` address.
 
 Without HTTPS everything still works. The display falls back to a best-effort hidden-video trick to stay awake, but set **Auto-Lock to Never** on the iPad to be safe. If your computer's IP changes (new network), re-run `npm run cert`.
 
 Keep using `http://localhost:3000/control` for the controller. Chrome treats localhost as secure, so the microphone works.
 
-Environment variables: `PORT` (default 3000), `HTTPS_PORT` (3443), `HOST` (0.0.0.0), `CERT_DIR`.
+Environment variables: `PORT` (default 3000), `HTTPS_PORT` (3443), `HOST` (0.0.0.0), `CERT_DIR` (overrides where the certificate is read and written). The server also still reads a `certs/` folder inside the project.
 
 ## Pair the iPad and the computer
 
