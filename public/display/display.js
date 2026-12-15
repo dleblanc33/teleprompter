@@ -79,14 +79,33 @@ let started = false;
 let wakeLock = null;
 let fallbackVideo = null;
 
+// Add ?debug=1 to the display address to see a small log of touches and full-screen results on the iPad.
+const DEBUG = params.get('debug') === '1';
+const dbgLines = [];
+function dbg(msg) {
+  if (!DEBUG) return;
+  let el = document.getElementById('dbg');
+  if (!el) {
+    el = document.createElement('pre');
+    el.id = 'dbg';
+    el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:30;margin:0;padding:8px 10px;max-width:70vw;font:13px/1.35 ui-monospace,Menlo,monospace;color:#9f9;background:rgba(0,0,0,.8);border:1px solid #363;border-radius:8px;pointer-events:none;white-space:pre-wrap';
+    document.body.appendChild(el);
+  }
+  conn?.send({ type: 'dbg', msg });
+  dbgLines.push(msg);
+  if (dbgLines.length > 7) dbgLines.shift();
+  el.textContent = dbgLines.join('\n');
+}
+
 async function enterFullscreen() {
   const el = document.documentElement;
   const req = el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen;
-  if (!req) return; // e.g. iPhone Safari; Home Screen mode covers this
+  if (!req) return dbg('full screen: not supported here'); // e.g. iPhone Safari; Home Screen mode covers this
   try {
     await req.call(el, { navigationUI: 'hide' });
-  } catch {
-    /* ignore: standalone or denied */
+    dbg('full screen: asked ok');
+  } catch (e) {
+    dbg('full screen refused: ' + (e?.name || e)); // standalone or denied
   }
 }
 
@@ -144,7 +163,9 @@ function updateFsButton() {
   $('fs').classList.toggle('show', started && canFullscreen() && !isFullscreen());
 }
 $('fs').addEventListener('click', async () => {
+  dbg('button tapped');
   await enterFullscreen();
+  dbg(`after button: fullscreenElement=${!!(document.fullscreenElement || document.webkitFullscreenElement)} standalone=${navigator.standalone}`);
   prompter.resize();
   updateFsButton();
 });
@@ -194,34 +215,52 @@ const endDrag = () => {
 document.addEventListener('touchend', endDrag);
 document.addEventListener('touchcancel', endDrag);
 
-// --- Pinch: two fingers together leave full screen, apart enter it (the button still works too) -----
-// The change happens when the last finger lifts: entering full screen needs a user gesture, and touchend counts as one.
+// --- Leave / re-enter full screen ----------------------------------------------------------------
+// Pinching two fingers together leaves full screen. Going back in cannot be done by a pinch: Safari only
+// allows it from a one-finger tap (it refuses it from a pinch, which an iPad test confirmed), so while the
+// page is not full screen, a tap ANYWHERE on it goes full screen again. The button does the same.
 let pinch = null;
+let lastLeaveAt = 0;
 const touchDist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+async function leaveFullscreen(via) {
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  dbg(`pinch in (${via}), full screen: ${isFullscreen()}`);
+  if (!fsEl || performance.now() - lastLeaveAt < 700) return; // both detectors can fire for one pinch
+  lastLeaveAt = performance.now();
+  try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { dbg('leave refused: ' + (e?.name || e)); }
+  prompter.resize();
+  updateFsButton();
+}
 document.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2) dbg(`touchstart: 2 fingers, started=${started}`);
   if (!started || e.touches.length !== 2) return;
   const d0 = touchDist(e.touches);
-  pinch = d0 > 40 ? { d0, result: null } : null; // fingers almost touching: too small to judge
+  pinch = d0 > 30 ? { d0, d: d0 } : null; // fingers almost touching: too small to judge
 }, { passive: true });
 document.addEventListener('touchmove', (e) => {
-  if (!pinch || e.touches.length !== 2) return;
-  const r = touchDist(e.touches) / pinch.d0;
-  pinch.result = r < 0.6 ? 'in' : r > 1.6 ? 'out' : null; // a clear pinch, so a stray two-finger touch does nothing
+  if (pinch && e.touches.length === 2) pinch.d = touchDist(e.touches);
 }, { passive: true });
-document.addEventListener('touchend', async (e) => {
+document.addEventListener('touchend', (e) => {
   if (!pinch || e.touches.length > 0) return;
-  const { result } = pinch;
+  const { d0, d } = pinch;
   pinch = null;
-  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-  if (result === 'in' && fsEl) {
-    try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch { /* ignore */ }
-  } else if (result === 'out' && canFullscreen() && !isFullscreen()) {
-    await enterFullscreen();
-  } else return;
+  dbg(`two fingers: ${Math.round(d0)}px to ${Math.round(d)}px`);
+  if (d / d0 < 0.7 && d0 - d > 50) leaveFullscreen('touch'); // a clear pinch, so a stray two-finger touch does nothing
+});
+document.addEventListener('touchcancel', () => { pinch = null; });
+document.addEventListener('gestureend', (e) => {
+  if (!started) return;
+  dbg(`gestureend scale ${Number(e.scale).toFixed(2)}`);
+  if (e.scale < 0.8) leaveFullscreen('gesture');
+});
+// A tap anywhere (a real user gesture) brings full screen back whenever it has been left.
+document.addEventListener('click', async (e) => {
+  if (!started || e.target.closest('#fs') || !canFullscreen() || isFullscreen()) return;
+  dbg('tap: going full screen');
+  await enterFullscreen();
   prompter.resize();
   updateFsButton();
 });
-document.addEventListener('touchcancel', () => { pinch = null; });
 
 // Never let the page scroll, zoom or bounce.
 for (const ev of ['touchmove', 'gesturestart', 'gesturechange', 'wheel']) {

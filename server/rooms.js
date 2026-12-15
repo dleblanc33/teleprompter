@@ -81,6 +81,11 @@ export class RoomManager {
         for (const c of room.clients) if (c.role === 'controller') c.send(room.layout);
         return;
       }
+      if (msg.type === 'dbg') {
+        // Debug lines from a display opened with ?debug=1; printed only when the server runs with TP_DEBUG=1.
+        if (process.env.TP_DEBUG === '1' && typeof msg.msg === 'string') console.log(`[display ${client.id ?? '?'}] ${msg.msg.slice(0, 200)}`);
+        return;
+      }
       if (msg.type === 'scrub') {
         // A finger dragging the text on the display: the controller decides what to do with it.
         const out = { type: 'scrub', pos: finite(msg.pos, 0, 1e7, 0), end: !!msg.end };
