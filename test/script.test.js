@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseScript, paragraphJump, paragraphIndexAt, tokenIndexForWord, tokenizeSpeech, normalizeWord, hashText } from '../shared/script.js';
+import { parseScript, paragraphJump, paragraphIndexAt, tokenIndexForWord, tokenizeSpeech, normalizeWord, hashText, stripColorTags, COLORS, lastColorTag } from '../shared/script.js';
 
 const SCRIPT = `Hello there, everyone. Welcome!
 
@@ -68,4 +68,41 @@ test('paragraph jumps can land on a custom anchor (centre of the first line)', (
   // well into a paragraph, back returns to its anchor
   assert.equal(paragraphJump(p, 11, -1, anchor), 6);
   assert.equal(paragraphJump(p, 13, 1, anchor), p.words.length);
+});
+
+test('colour tags: removed from text, recorded per word, persist until changed', () => {
+  const p = parseScript('Plain start.\n\n{yellow}Alice says hello.\n\n{cyan}Bob replies {/}and then plain.');
+  const w = p.words.map((x) => [x.text, x.color]);
+  assert.deepEqual(w[0], ['Plain', null]);
+  assert.deepEqual(w[2], ['Alice', COLORS.yellow]);
+  assert.deepEqual(w.slice(2, 5).map((x) => x[1]), [COLORS.yellow, COLORS.yellow, COLORS.yellow]);
+  assert.deepEqual(w[5], ['Bob', COLORS.cyan]); // yellow ended by {cyan}
+  assert.deepEqual(w[7], ['and', null]); // {/} resets
+  assert.ok(!p.words.some((x) => x.text.includes('{')));
+  assert.equal(p.paragraphs.length, 3);
+});
+
+test('colour tags touching words, hex colours, and tag-only lines', () => {
+  const p = parseScript('{#ff8800}Hot{/}cold\n{red}\nlast');
+  assert.deepEqual(p.words.map((x) => [x.text, x.color]), [['Hotcold', '#ff8800'], ['last', COLORS.red]]);
+  // tag-only lines take no space and do not split paragraphs
+  assert.equal(p.paragraphs.length, 1);
+  assert.equal(p.lines.filter((l) => l.blank).length, 0);
+});
+
+test('unknown tags stay literal; colours do not change matching tokens or word counts', () => {
+  const plain = parseScript('hello brave new world');
+  const coloured = parseScript('{green}hello brave{/} {blue}new world{/}');
+  assert.equal(coloured.words.length, plain.words.length);
+  assert.deepEqual(coloured.tokens.map((t) => t.norm), plain.tokens.map((t) => t.norm));
+  assert.equal(parseScript('{notacolor} x').words[0].text, '{notacolor}');
+});
+
+test('stripColorTags', () => {
+  assert.equal(stripColorTags('{yellow}Hi {/}there{#fff}'), 'Hi there');
+});
+
+test('lastColorTag finds the colour in effect', () => {
+  assert.equal(lastColorTag('a {yellow}b {/}c {Cyan}d'), '{Cyan}');
+  assert.equal(lastColorTag('no tags {nope}'), null);
 });

@@ -24,13 +24,49 @@ export function tokenizeSpeech(text) {
   return out;
 }
 
+/** Named colours usable as {yellow} ... {/} in a script (tuned to read well on black). */
+export const COLORS = Object.freeze({
+  white: '#ffffff',
+  yellow: '#ffd84d',
+  cyan: '#59d8ee',
+  green: '#6df0a8',
+  orange: '#ffac4d',
+  pink: '#ff85b3',
+  red: '#ff7878',
+  blue: '#7aaeff',
+  purple: '#c99bff',
+});
+
+// {name}, {#rgb}, {#rrggbb}, or {/} (back to the default colour). Anything else stays literal text.
+const TAG = new RegExp(`\\{(\\/|${Object.keys(COLORS).join('|')}|#[0-9a-f]{6}|#[0-9a-f]{3})\\}`, 'gi');
+
+const tagColor = (name) => {
+  const n = name.toLowerCase();
+  if (n === '/' || n === 'white') return null; // default colour
+  return COLORS[n] ?? n;
+};
+
+/** Remove colour tags (used when re-colouring a selection). */
+export function stripColorTags(text) {
+  return String(text).replace(TAG, '');
+}
+
+/** The last colour tag in `text` (e.g. "{yellow}" or "{/}"), or null if there is none. */
+export function lastColorTag(text) {
+  let last = null;
+  for (const m of String(text).matchAll(TAG)) last = m[0];
+  return last;
+}
+
 /**
  * Parse script text.
- *  words:      every whitespace-separated word (rendered as one span each)
+ *  words:      every whitespace-separated word (rendered as one span each); {color} tags are
+ *              removed from the text and recorded as word.color (null = default)
  *  tokens:     speakable match tokens [{norm, word}] (word = index into words)
  *              [bracketed stage directions] are displayed but not matched
  *  lines:      source lines {start,end,blank}
  *  paragraphs: blocks of non-blank lines {start,end} (word index range)
+ * A colour tag applies from that point until the next tag, across lines and paragraphs.
  */
 export function parseScript(text) {
   const src = String(text ?? '').replace(/\r\n?/g, '\n');
@@ -40,28 +76,52 @@ export function parseScript(text) {
   const paragraphs = [];
   let inBracket = false;
   let inPara = false;
+  let color = null;
 
   for (const raw of src.split('\n')) {
-    const parts = raw.split(/\s+/).filter(Boolean);
-    if (!parts.length) {
+    if (!raw.trim()) {
       lines.push({ blank: true, start: words.length, end: words.length });
       inPara = false;
       inBracket = false;
       continue;
     }
+    // Split into words, pulling colour tags out of each (a tag may touch a word: {red}Hello{/}).
+    const parts = [];
+    for (const tok of raw.split(/\s+/).filter(Boolean)) {
+      let textPart = '';
+      let startColor = color;
+      let last = 0;
+      for (const m of tok.matchAll(TAG)) {
+        const seg = tok.slice(last, m.index);
+        if (seg) {
+          if (!textPart) startColor = color;
+          textPart += seg;
+        }
+        color = tagColor(m[1]);
+        last = m.index + m[0].length;
+      }
+      const tail = tok.slice(last);
+      if (tail) {
+        if (!textPart) startColor = color;
+        textPart += tail;
+      }
+      if (textPart) parts.push({ text: textPart, color: startColor });
+    }
+    if (!parts.length) continue; // a line holding only colour tags takes no space
+
     if (!inPara) {
       paragraphs.push({ start: words.length, end: words.length });
       inPara = true;
     }
     const start = words.length;
-    for (const p of parts) {
+    for (const { text: p, color: c } of parts) {
       const opens = p.includes('[');
       const closes = p.includes(']');
       const skip = inBracket || opens;
       if (opens && !closes) inBracket = true;
       if (closes) inBracket = false;
       const idx = words.length;
-      words.push({ text: p, para: paragraphs.length - 1, spoken: !skip });
+      words.push({ text: p, para: paragraphs.length - 1, spoken: !skip, color: c });
       if (!skip) {
         for (const part of p.split(/[-–—/]+/)) {
           const norm = normalizeWord(part);

@@ -1,9 +1,10 @@
 import { Connection } from '/lib/connection.js';
 import { Prompter } from '/lib/prompter.js';
-import { parseScript, paragraphJump, paragraphIndexAt, tokenIndexForWord, wordForToken } from '/shared/script.js';
+import { parseScript, paragraphJump, paragraphIndexAt, tokenIndexForWord, wordForToken, COLORS, stripColorTags, lastColorTag } from '/shared/script.js';
 import { posAt, clamp } from '/shared/timing.js';
 import { DEFAULT_SETTINGS, DEFAULT_WPM, sanitizeSettings } from '/shared/settings.js';
 import { VoiceFollower } from './voice.js';
+import { VoiceMotion } from '/shared/voicemotion.js';
 import qrcode from '/lib/vendor/qrcode.js';
 
 const $ = (id) => document.getElementById(id);
@@ -42,8 +43,8 @@ function sendAll() {
   sendPlayback({ playing: model.playing, ease: 0 });
 }
 
-function sendPlayback({ playing = model.playing, pos = currentPos(), ease } = {}) {
-  const w = clamp(wpm, 40, 320);
+function sendPlayback({ playing = model.playing, pos = currentPos(), ease, pace } = {}) {
+  const w = clamp(pace ?? wpm, 40, 320); // pace: voice tracking's measured speed, without touching the speed slider
   // optimistic local model so the UI/preview react instantly; the echo from the server replaces it
   model = { playing, wpm: w, pos: clamp(pos, 0, total()), t: conn.serverNow(), ease };
   prompter.setModel(model);
@@ -372,10 +373,13 @@ $('resetSettings').addEventListener('click', () => {
 });
 
 // ---- voice -----------------------------------------------------------------
+const motion = new VoiceMotion({ baseWpm: wpm });
 const voice = new VoiceFollower({
   onMove: ({ tokenPos }) => {
     if (!voiceOn) return;
-    sendPlayback({ playing: false, pos: wordForToken(parsed, tokenPos), ease: 650 });
+    // Aim ahead of the reported word and keep scrolling at the speaker's pace until the next report.
+    const { pos, wpm: pace } = motion.onMove(wordForToken(parsed, tokenPos), Date.now());
+    sendPlayback({ playing: true, pos, ease: 250, pace });
   },
   onStatus: (s) => renderVoice(s),
   onLevel: (l) => { $('meterFill').style.width = Math.round(l * 100) + '%'; },
@@ -398,6 +402,8 @@ function setVoice(on, message = '') {
     cancelCountdown();
     const pos = currentPos();
     sendPlayback({ playing: false, pos, ease: 300 }); // hold; voice drives from here
+    motion.reset();
+    motion.baseWpm = wpm;
     voice.start(tokenIndexForWord(parsed, pos));
   } else {
     voice.stop();
@@ -411,6 +417,11 @@ function setVoice(on, message = '') {
   }
 }
 $('voiceOn').addEventListener('change', (e) => setVoice(e.target.checked));
+// Reports stopped (the speaker paused or went off script): stop scrolling and hold still.
+setInterval(() => {
+  if (voiceOn && model.playing && motion.isStale(Date.now())) sendPlayback({ playing: false, pos: currentPos(), ease: 300 });
+}, 200);
+window.__tp = { voice }; // debugging handle
 $('voice').classList.add('off');
 
 const STATUS = {
@@ -575,3 +586,64 @@ function setMenu(open) {
 $('menuBtn').addEventListener('click', (e) => { e.stopPropagation(); setMenu($('menuPanel').hidden); });
 document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) setMenu(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+
+// ---- colouring parts of the script ----------------------------------------------
+// Click a colour: it wraps the selected text (or, with nothing selected, the paragraph at the
+// cursor) in {colour} ... {/} tags. Existing colour tags in that range are replaced.
+(function buildSwatches() {
+  const box = $('swatches');
+  const lbl = document.createElement('span');
+  lbl.className = 'lbl';
+  lbl.textContent = 'Color:';
+  box.appendChild(lbl);
+  for (const [name, hex] of Object.entries(COLORS)) {
+    if (name === 'white') continue;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sw';
+    b.style.background = hex;
+    b.title = `Make the selection (or current paragraph) ${name}`;
+    b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the text selection
+    b.addEventListener('click', () => applyColor(name));
+    box.appendChild(b);
+  }
+  const plain = document.createElement('button');
+  plain.type = 'button';
+  plain.className = 'plain';
+  plain.textContent = 'Plain';
+  plain.title = 'Remove colors from the selection (or current paragraph)';
+  plain.addEventListener('mousedown', (e) => e.preventDefault());
+  plain.addEventListener('click', () => applyColor(null));
+  box.appendChild(plain);
+})();
+
+function applyColor(name) {
+  const ta = scriptEl;
+  let a = ta.selectionStart;
+  let b = ta.selectionEnd;
+  if (a === b) {
+    // no selection: the paragraph around the cursor
+    const v = ta.value;
+    const s = v.lastIndexOf('\n\n', a - 1);
+    const e = v.indexOf('\n\n', a);
+    a = s < 0 ? 0 : s + 2;
+    b = e < 0 ? v.length : e;
+  }
+  const seg = ta.value.slice(a, b);
+  if (!seg.trim()) return;
+  const lead = seg.match(/^\s*/)[0];
+  const trail = seg.match(/\s*$/)[0];
+  const core = stripColorTags(seg.trim());
+  // Text after the range must keep the colour it had before, so close with whatever was in effect at its end.
+  const endTag = lastColorTag(ta.value.slice(0, b)) ?? '{/}';
+  const resume = endTag === '{/}' ? '' : endTag;
+  const next = lead + (name ? `{${name}}${core}${endTag}` : (resume ? `{/}${core}${resume}` : core)) + trail;
+  ta.focus();
+  ta.setSelectionRange(a, b);
+  // execCommand keeps the browser's undo history; fall back to setRangeText if unavailable
+  if (!document.execCommand || !document.execCommand('insertText', false, next)) {
+    ta.setRangeText(next, a, b, 'end');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  ta.setSelectionRange(a, a + next.length);
+}
