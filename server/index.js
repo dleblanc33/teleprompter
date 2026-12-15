@@ -4,12 +4,30 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import { RoomManager, normalizeRoom } from './rooms.js';
+import { checkUpdates, applyUpdate, isCheckout, isLoopback, isLocalControlRequest } from './update.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
 const SHARED = path.join(ROOT, 'shared');
+
+/** Version info: package.json version + build.json (written by the packaging script) or git. */
+export function versionInfo() {
+  const read = (f) => {
+    try { return JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')); } catch { return {}; }
+  };
+  const git = (...args) => execFileSync('git', args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  const build = read('build.json');
+  const out = { version: read('package.json').version || '0.0.0', commit: undefined };
+  try {
+    // Only trust git when this folder is itself the repository root (not a parent repo).
+    if (fs.realpathSync(git('rev-parse', '--show-toplevel')) === fs.realpathSync(ROOT)) out.commit = git('describe', '--always', '--dirty');
+  } catch { /* not a git checkout */ }
+  if (!out.commit) Object.assign(out, { commit: build.commit, built: build.built }); // zip package: stamped at build time
+  return out;
+}
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -49,6 +67,10 @@ function resolveStatic(urlPath) {
   if (full !== base && !full.startsWith(base + path.sep)) return null;
   return full;
 }
+
+const BUILD = versionInfo();
+const SUPERVISED = process.env.TP_SUPERVISED === '1'; // set by Teleprompter.command, which restarts on exit code 75
+let updating = false;
 
 export function createApp({ publicUrls = () => ({}) } = {}) {
   const rooms = new RoomManager();
@@ -101,7 +123,26 @@ export function createApp({ publicUrls = () => ({}) } = {}) {
     }
     if (u.pathname === '/health') return send(200, 'teleprompter ok');
     if (u.pathname === '/api/info') {
-      return send(200, JSON.stringify({ lan: lanAddresses(), ...publicUrls() }), TYPES['.json']);
+      isCheckout(ROOT).then((git) => {
+        const canUpdate = git && isLoopback(req.socket.remoteAddress);
+        send(200, JSON.stringify({ lan: lanAddresses(), build: BUILD, canUpdate, supervised: SUPERVISED, ...publicUrls() }), TYPES['.json']);
+      });
+      return;
+    }
+    if (u.pathname === '/api/update/check' || u.pathname === '/api/update/apply') {
+      if (!isLocalControlRequest(req)) return send(403, JSON.stringify({ error: 'Updates can only be run from the controller on this computer.' }), TYPES['.json']);
+      if (updating) return send(409, JSON.stringify({ error: 'An update is already running.' }), TYPES['.json']);
+      updating = true;
+      const job = u.pathname.endsWith('check') ? checkUpdates(ROOT) : applyUpdate(ROOT);
+      job
+        .then((r) => {
+          send(200, JSON.stringify(r), TYPES['.json']);
+          // Launcher restarts us on exit code 75; under plain `npm start` the user restarts manually.
+          if (r.restartNeeded && SUPERVISED) setTimeout(() => process.exit(75), 400);
+        })
+        .catch((e) => send(500, JSON.stringify({ error: String(e.message || e) }), TYPES['.json']))
+        .finally(() => { updating = false; });
+      return;
     }
     if (u.pathname === '/manifest.webmanifest') {
       const room = normalizeRoom(u.searchParams.get('room'));
@@ -221,7 +262,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     throw err;
   }
   const ips = lanAddresses();
-  console.log('\nTeleprompter server running\n');
+  console.log(`\nTeleprompter server running (v${BUILD.version}${BUILD.commit ? ' ' + BUILD.commit : ''})\n`);
   console.log(`  Controller (this computer):  http://localhost:${s.port}/control`);
   for (const ip of ips) {
     if (s.httpsPort) console.log(`  iPad display:                https://${ip}:${s.httpsPort}/display`);

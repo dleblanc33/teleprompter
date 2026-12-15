@@ -2,7 +2,7 @@ import { Connection } from '/lib/connection.js';
 import { Prompter } from '/lib/prompter.js';
 import { parseScript, paragraphJump, paragraphIndexAt, tokenIndexForWord, wordForToken } from '/shared/script.js';
 import { posAt, clamp } from '/shared/timing.js';
-import { DEFAULT_SETTINGS, sanitizeSettings } from '/shared/settings.js';
+import { DEFAULT_SETTINGS, DEFAULT_WPM, sanitizeSettings } from '/shared/settings.js';
 import { VoiceFollower } from './voice.js';
 import qrcode from '/lib/vendor/qrcode.js';
 
@@ -23,7 +23,7 @@ Press the space bar to start scrolling. Use the up and down arrows to change the
 const saved = (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } })();
 let script = typeof saved.script === 'string' ? saved.script : SAMPLE;
 let settings = sanitizeSettings(saved.settings, DEFAULT_SETTINGS);
-let wpm = clamp(Number(saved.wpm) || 140, 40, 320);
+let wpm = clamp(Number(saved.wpm) || DEFAULT_WPM, 40, 320);
 let countdownSecs = [0, 3, 5, 10].includes(saved.countdown) ? saved.countdown : 0;
 let room = normRoom(saved.room);
 let parsed = parseScript(script);
@@ -79,7 +79,8 @@ conn
   });
 
 // ---- preview ---------------------------------------------------------------
-const prompter = new Prompter($('preview'), clock);
+// The preview is never mirrored/flipped, so it is always easy to read; the iPad gets the real settings.
+const prompter = new Prompter($('preview'), clock, { ignoreFlip: true });
 prompter.setSettings(settings);
 prompter.setContent(parsed);
 prompter.setModel(model);
@@ -162,7 +163,15 @@ $('newRoom').addEventListener('click', () => {
 });
 
 let info = null;
-fetch('/api/info').then((r) => r.json()).then((i) => { info = i; renderUrls(); }).catch(() => {});
+fetch('/api/info').then((r) => r.json()).then((i) => { info = i; renderUrls(); renderVersion(); $('updateRow').hidden = !i.canUpdate; }).catch(() => {});
+function renderVersion() {
+  const b = info?.build;
+  if (!b) return;
+  const parts = [`Teleprompter v${b.version}`];
+  if (b.commit) parts.push(b.commit);
+  if (b.built) parts.push(`built ${b.built}`);
+  $('version').textContent = parts.join(' · ');
+}
 let qrIndex = 0; // which address the QR encodes (click an address to switch)
 function renderUrls() {
   const box = $('urls');
@@ -299,24 +308,32 @@ function pushSettings() {
   settingsTimer = setTimeout(() => conn.send({ type: 'state', settings }), 30);
   scheduleSave();
 }
+function syncSettingInputs() {
+  for (const [k, fmt] of Object.entries(NUM)) {
+    $(k).value = settings[k];
+    $(k + 'Out').textContent = fmt(settings[k]);
+  }
+  for (const k of ['mirror', 'flip', 'marker']) $(k).checked = settings[k];
+}
 for (const [k, fmt] of Object.entries(NUM)) {
-  const el = $(k);
-  el.value = settings[k];
-  $(k + 'Out').textContent = fmt(settings[k]);
-  el.addEventListener('input', () => {
-    settings = sanitizeSettings({ ...settings, [k]: Number(el.value) }, settings);
+  $(k).addEventListener('input', () => {
+    settings = sanitizeSettings({ ...settings, [k]: Number($(k).value) }, settings);
     $(k + 'Out').textContent = fmt(settings[k]);
     pushSettings();
   });
 }
 for (const k of ['mirror', 'flip', 'marker']) {
-  const el = $(k);
-  el.checked = settings[k];
-  el.addEventListener('change', () => {
-    settings = { ...settings, [k]: el.checked };
+  $(k).addEventListener('change', () => {
+    settings = { ...settings, [k]: $(k).checked };
     pushSettings();
   });
 }
+syncSettingInputs();
+$('resetSettings').addEventListener('click', () => {
+  settings = { ...DEFAULT_SETTINGS };
+  syncSettingInputs();
+  pushSettings();
+});
 
 // ---- voice -----------------------------------------------------------------
 const voice = new VoiceFollower({
@@ -439,3 +456,63 @@ window.addEventListener('keyup', (e) => {
 });
 
 updateTransportUI();
+
+// ---- update from GitHub (git checkouts, this computer only) -----------------
+const postJson = (url) =>
+  fetch(url, { method: 'POST', headers: { 'X-Requested-With': 'teleprompter' } }).then(async (r) => {
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
+    return body;
+  });
+const updMsg = (t) => { $('updateMsg').textContent = t; };
+
+$('checkUpdate').addEventListener('click', async () => {
+  $('applyUpdate').hidden = true;
+  updMsg('Checking…');
+  try {
+    const r = await postJson('/api/update/check');
+    if (!r.supported) return updMsg('This copy came from a zip, so it cannot pull from git yet. Double-click Enable-Updates.command in this folder once to switch it to git updates.');
+    if (r.error) return updMsg(r.error);
+    if (r.behind > 0) {
+      if (r.dirty) return updMsg(`${r.behind} update(s) available, but you have uncommitted changes in this folder. Commit or discard them first.`);
+      if (r.ahead > 0) return updMsg(`${r.behind} update(s) available, but this copy also has ${r.ahead} local commit(s), so it cannot fast-forward.`);
+      updMsg(`${r.behind} update(s) available: ${r.summary.join('; ')}`);
+      $('applyUpdate').hidden = false;
+    } else {
+      updMsg(`Up to date on ${r.branch}.`);
+    }
+  } catch (e) {
+    updMsg(e.message);
+  }
+});
+
+$('applyUpdate').addEventListener('click', async () => {
+  $('applyUpdate').hidden = true;
+  updMsg('Updating…');
+  try {
+    const r = await postJson('/api/update/apply');
+    if (!r.ok) return updMsg(r.error);
+    if (!r.changed) return updMsg('Already up to date.');
+    if (r.restartNeeded && !info.supervised) {
+      return updMsg('Updated. Stop the server (Ctrl-C) and start it again, then reload this page and the iPad display.');
+    }
+    if (r.restartNeeded) {
+      updMsg('Updated. Restarting the server…');
+      // wait for it to go down and come back, then reload
+      let up = false;
+      for (let i = 0; i < 80; i++) {
+        await new Promise((res) => setTimeout(res, 500));
+        try {
+          const ok = (await (await fetch('/health', { cache: 'no-store' })).text()) === 'teleprompter ok';
+          if (up && ok) return location.reload();
+          if (!ok) up = true;
+        } catch { up = true; }
+      }
+      return updMsg('Updated. Reload this page and the iPad display.');
+    }
+    updMsg('Updated. Reloading…');
+    setTimeout(() => location.reload(), 600);
+  } catch (e) {
+    updMsg(e.message);
+  }
+});
