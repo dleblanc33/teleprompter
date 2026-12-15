@@ -131,3 +131,17 @@ test('display layout is relayed to controllers and replayed to a controller that
   rm.handle(ctl, { type: 'layout', sig: 'x', starts: [1] }); // controllers cannot publish layouts
   assert.deepEqual(late.last('layout').starts, [0, 5, 11]);
 });
+
+test('counts Dock-app controller windows only', () => {
+  const rm = new RoomManager();
+  const app1 = client(), app2 = client(), tab = client(), disp = client();
+  rm.handle(app1, { type: 'join', role: 'controller', room: 'APPW1', app: true });
+  rm.handle(app2, { type: 'join', role: 'controller', room: 'APPW2', app: true });
+  rm.handle(tab, { type: 'join', role: 'controller', room: 'APPW1' });
+  rm.handle(disp, { type: 'join', role: 'display', room: 'APPW1', app: true }); // displays never count
+  assert.equal(rm.appWindowCount(), 2);
+  rm.leave(app1);
+  assert.equal(rm.appWindowCount(), 1);
+  rm.handle(app2, { type: 'join', role: 'controller', room: 'APPW3' }); // rejoin without the flag
+  assert.equal(rm.appWindowCount(), 0);
+});

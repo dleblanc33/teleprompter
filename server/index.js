@@ -97,7 +97,7 @@ function readJson(req, limit = 700_000) {
   });
 }
 
-export function createApp({ publicUrls = () => ({}), library = null } = {}) {
+export function createApp({ publicUrls = () => ({}), library = null, dataDir = null } = {}) {
   const rooms = new RoomManager();
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 });
 
@@ -184,6 +184,33 @@ export function createApp({ publicUrls = () => ({}), library = null } = {}) {
       })().catch((e) => json(e.status || 500, { error: e.message || 'Server error.' }));
       return;
     }
+    if (u.pathname === '/api/app-windows') {
+      if (!isLocalControlRequest(req, ['GET'])) return send(403, JSON.stringify({ error: 'Local only.' }), TYPES['.json']);
+      return send(200, JSON.stringify({ count: rooms.appWindowCount() }), TYPES['.json']);
+    }
+    if (u.pathname === '/api/app-window') {
+      // The Dock app's window reports its size and position so the next launch can restore them.
+      if (!isLocalControlRequest(req, ['GET', 'POST']) || !dataDir) return send(403, JSON.stringify({ error: 'Local only.' }), TYPES['.json']);
+      if (req.method === 'GET') {
+        let bounds = null;
+        try { bounds = JSON.parse(fs.readFileSync(path.join(dataDir, 'window.json'), 'utf8')); } catch { /* none saved yet */ }
+        return send(200, JSON.stringify({ bounds }), TYPES['.json']);
+      }
+      readJson(req, 2000)
+        .then((b) => {
+          const n = (v, lo, hi) => (Number.isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi ? Math.round(Number(v)) : null);
+          const rec = { x: n(b.x, -20000, 20000), y: n(b.y, -20000, 20000), w: n(b.w, 300, 20000), h: n(b.h, 300, 20000) };
+          if (Object.values(rec).some((v) => v === null)) return send(400, JSON.stringify({ error: 'Invalid window bounds.' }), TYPES['.json']);
+          const file = path.join(dataDir, 'window.json');
+          const tmp = `${file}.${process.pid}.tmp`;
+          fs.mkdirSync(dataDir, { recursive: true });
+          fs.writeFileSync(tmp, JSON.stringify(rec));
+          fs.renameSync(tmp, file);
+          send(200, JSON.stringify({ ok: true }), TYPES['.json']);
+        })
+        .catch((e) => send(e.status || 400, JSON.stringify({ error: e.message }), TYPES['.json']));
+      return;
+    }
     if (u.pathname === '/api/update/check' || u.pathname === '/api/update/apply') {
       if (!isLocalControlRequest(req)) return send(403, JSON.stringify({ error: 'Updates can only be run from the controller on this computer.' }), TYPES['.json']);
       if (updating) return send(409, JSON.stringify({ error: 'An update is already running.' }), TYPES['.json']);
@@ -267,7 +294,7 @@ function readCerts() {
 /** Start HTTP (and HTTPS when certs exist). Resolves with listening info. */
 export async function startServers({ port = 3000, httpsPort = 3443, host = '0.0.0.0', certs = readCerts(), dataDir = defaultDataDir() } = {}) {
   const urls = {};
-  const app = createApp({ publicUrls: () => urls, library: new ScriptLibrary(dataDir) });
+  const app = createApp({ publicUrls: () => urls, library: new ScriptLibrary(dataDir), dataDir });
   const servers = [];
   const listen = (srv, p) =>
     new Promise((resolve, reject) => {

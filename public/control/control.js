@@ -37,7 +37,10 @@ let displays = [];
 let voiceOn = false;
 
 // ---- connection ------------------------------------------------------------
-const conn = new Connection({ role: 'controller', room });
+// The Dock app opens the controller as /control?app=1; those windows are counted (one window only) and
+// report their size and position so the next launch can restore them.
+const IS_APP = new URLSearchParams(location.search).has('app');
+const conn = new Connection({ role: 'controller', room, joinExtra: () => (IS_APP ? { app: true } : {}) });
 const clock = { serverNow: () => conn.serverNow() };
 const total = () => parsed.words.length;
 const currentPos = () => posAt(model, conn.serverNow(), total());
@@ -865,4 +868,37 @@ function confirmDialog({ title, message, okText = 'OK', cancelText = 'Cancel', d
     d.showModal();
     (danger ? $('dlgCancel') : $('dlgOk')).focus();
   });
+}
+
+// ---- Dock app: fill the screen the first time, then remember the window's size and position ----
+if (IS_APP) {
+  const H = { 'X-Requested-With': 'teleprompter', 'Content-Type': 'application/json' };
+  let lastBounds = '';
+  let tracking = false;
+  const reportBounds = () => {
+    if (!tracking) return;
+    const b = { x: window.screenX, y: window.screenY, w: window.outerWidth, h: window.outerHeight };
+    const k = JSON.stringify(b);
+    if (k === lastBounds || b.w < 300 || b.h < 300) return;
+    lastBounds = k;
+    fetch('/api/app-window', { method: 'POST', headers: H, body: k }).catch(() => {});
+  };
+  (async () => {
+    // usable area of this screen: below the menu bar, above the Dock (so: big, but not full screen)
+    const area = { x: screen.availLeft ?? 0, y: screen.availTop ?? 0, w: screen.availWidth, h: screen.availHeight };
+    let target = area;
+    try {
+      const saved = (await (await fetch('/api/app-window', { headers: H })).json()).bounds;
+      const onScreen = saved && Math.min(saved.x + saved.w, area.x + area.w) - Math.max(saved.x, area.x) >= 300 && Math.min(saved.y + saved.h, area.y + area.h) - Math.max(saved.y, area.y) >= 200;
+      if (onScreen && saved.w >= 500 && saved.h >= 400) target = saved;
+    } catch { /* first run: fill the screen */ }
+    try {
+      window.resizeTo(target.w, target.h);
+      window.moveTo(target.x, target.y);
+    } catch { /* the window cannot be moved; leave it */ }
+    setTimeout(() => { tracking = true; reportBounds(); }, 3000); // start remembering once it has settled
+  })();
+  let boundsTimer = null;
+  window.addEventListener('resize', () => { clearTimeout(boundsTimer); boundsTimer = setTimeout(reportBounds, 700); });
+  setInterval(reportBounds, 2500); // also catches moves, which fire no event
 }

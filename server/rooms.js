@@ -138,6 +138,7 @@ export class RoomManager {
     client.id = client.id ?? this.nextId++;
     client.role = role;
     client.room = code;
+    client.app = role === 'controller' && !!msg.app; // the Dock app's window
     client.info = role === 'display' ? { w: finite(msg.w, 1, 20000, null), h: finite(msg.h, 1, 20000, null) } : null;
     room.clients.add(client);
     room.lastActive = this.now();
@@ -160,6 +161,13 @@ export class RoomManager {
     client.room = null;
     room.lastActive = this.now();
     this._presence(room);
+  }
+
+  /** How many Dock-app controller windows are connected right now. */
+  appWindowCount() {
+    let n = 0;
+    for (const r of this.rooms.values()) for (const c of r.clients) if (c.role === 'controller' && c.app) n++;
+    return n;
   }
 
   /** Drop empty rooms idle longer than ttl. */

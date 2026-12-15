@@ -23,6 +23,7 @@ PLIST="$OUT/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier local.teleprompter.app" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string local.teleprompter.app" "$PLIST"
 # osacompile also ships a generic script icon in Assets.car and points CFBundleIconName at it, which
 # macOS prefers over applet.icns. Remove both so our icon is used.
+/usr/libexec/PlistBuddy -c "Add :LSMultipleInstancesProhibited bool true" "$PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$PLIST" 2>/dev/null || true
 rm -f "$OUT/Contents/Resources/Assets.car"
 touch "$OUT"

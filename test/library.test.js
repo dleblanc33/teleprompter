@@ -79,3 +79,21 @@ test('HTTP API: guarded, CRUD works, bad input rejected', async (t) => {
   assert.equal((await call('DELETE', `/api/scripts/${rec.id}`)).status, 404);
   assert.equal((await (await call('GET', '/api/scripts')).json()).length, 0);
 });
+
+test('app window endpoints: guarded, count works, bounds are validated, saved and returned', async (t) => {
+  const dir = tmp();
+  const s = await startServers({ port: 0, httpsPort: 0, certs: null, dataDir: dir });
+  t.after(() => s.close());
+  const base = `http://127.0.0.1:${s.port}`;
+  const H = { 'X-Requested-With': 'teleprompter', 'Content-Type': 'application/json' };
+  assert.equal((await fetch(base + '/api/app-windows')).status, 403, 'needs the header');
+  assert.equal((await (await fetch(base + '/api/app-windows', { headers: H })).json()).count, 0);
+  assert.equal((await (await fetch(base + '/api/app-window', { headers: H })).json()).bounds, null);
+  const post = (b) => fetch(base + '/api/app-window', { method: 'POST', headers: H, body: JSON.stringify(b) });
+  assert.equal((await post({ x: 0, y: 39, w: 1710, h: 988 })).status, 200);
+  assert.deepEqual((await (await fetch(base + '/api/app-window', { headers: H })).json()).bounds, { x: 0, y: 39, w: 1710, h: 988 });
+  assert.equal((await post({ x: 0, y: 0, w: 10, h: 10 })).status, 400, 'too small');
+  assert.equal((await post({ x: 'a', y: 0, w: 800, h: 600 })).status, 400, 'not a number');
+  assert.equal((await fetch(base + '/api/app-window', { method: 'POST', body: '{}' })).status, 403);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'window.json'), 'utf8')), { x: 0, y: 39, w: 1710, h: 988 });
+});
