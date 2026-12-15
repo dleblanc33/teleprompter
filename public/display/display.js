@@ -50,7 +50,7 @@ conn
     if (typeof m.script === 'string') prompter.setContent(m.script);
   })
   .on('playback', (m) => {
-    if (drag || performance.now() < ignorePlaybackUntil) return; // our own finger is in charge
+    if (drag || glide || performance.now() < ignorePlaybackUntil) return; // our own finger is in charge
     prompter.setModel(m);
   })
   .on('countdown', (m) => prompter.setCountdown(m.n));
@@ -181,39 +181,93 @@ $('go').addEventListener('click', async () => {
   updateFsButton();
 });
 
-// --- Touch scrolling: drag the text with a finger; the controller follows and takes over -----
+// --- Touch scrolling: drag or flick the text with a finger; the controller follows and takes over -----
+// The text moves `touchSpeed` times as far as the finger, and a quick flick keeps gliding and slows down by
+// itself, so a long way takes few swipes. (Safari leaves full screen when a swipe-down starts at the very
+// top edge; fewer swipes means fewer chances to start one there.)
 let drag = null;
+let glide = null;
 let ignorePlaybackUntil = 0;
 let lastScrubSent = 0;
 const sendScrub = (pos, end) => conn.send({ type: 'scrub', pos, end });
-document.addEventListener('touchstart', (e) => {
-  if (!started || !prompter.settings.touch || e.touches.length !== 1 || !prompter.lineStarts.length) return;
-  drag = { y0: e.touches[0].clientY, yc0: prompter.yAt(prompter.cur ?? 0), moved: false };
-}, { passive: true });
-document.addEventListener('touchmove', (e) => {
-  if (!drag || e.touches.length !== 1) return;
-  // The text follows the finger. Mirror/flip change screen direction, so undo them.
-  const dy = (e.touches[0].clientY - drag.y0) * (prompter.settings.flip ? -1 : 1);
-  if (!drag.moved && Math.abs(dy) < 6) return; // a tap is not a scroll
-  drag.moved = true;
-  const pos = prompter.posAtY(drag.yc0 - dy);
-  prompter.holdAt(pos);
+const edgeLine = document.getElementById('edge');
+const showEdge = (on) => edgeLine?.classList.toggle('on', on);
+const speed = () => prompter.settings.touchSpeed || 1;
+
+function throttledScrub(pos) {
   const now = performance.now();
   if (now - lastScrubSent > 40) {
     lastScrubSent = now;
     sendScrub(pos, false);
   }
+}
+function stopGlide(send) {
+  if (!glide) return;
+  glide = null;
+  ignorePlaybackUntil = performance.now() + 500; // let the controller's echoes settle
+  if (send) sendScrub(prompter.cur, true);
+}
+function startGlide(v) {
+  // v: content px per second (positive = later in the script)
+  let last = performance.now();
+  glide = { v: Math.max(-4500, Math.min(4500, v)) }; // capped, so a wild flick cannot fly through the whole script
+  const g = glide;
+  const step = (now) => {
+    if (glide !== g) return;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const y = prompter.yAt(prompter.cur) + g.v * dt;
+    const pos = prompter.posAtY(y);
+    const atEnd = (g.v > 0 && pos >= prompter.total - 0.01) || (g.v < 0 && pos <= 0.01);
+    prompter.holdAt(pos);
+    throttledScrub(pos);
+    g.v *= Math.exp(-dt / 0.35); // friction
+    if (Math.abs(g.v) < 25 || atEnd) return stopGlide(true);
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+document.addEventListener('touchstart', (e) => {
+  if (!started || !prompter.settings.touch || e.touches.length !== 1 || !prompter.lineStarts.length) return;
+  if (glide) stopGlide(true); // a touch stops a glide, then drags from where it stopped
+  drag = { y0: e.touches[0].clientY, yc0: prompter.yAt(prompter.cur ?? 0), moved: false, samples: [] };
+  showEdge(true);
 }, { passive: true });
-const endDrag = () => {
+document.addEventListener('touchmove', (e) => {
+  if (!drag || e.touches.length !== 1) return;
+  // The text follows the finger. Mirror/flip change screen direction, so undo them.
+  const dy = (e.touches[0].clientY - drag.y0) * (prompter.settings.flip ? -1 : 1) * speed();
+  if (!drag.moved && Math.abs(dy) < 6) return; // a tap is not a scroll
+  drag.moved = true;
+  const yc = drag.yc0 - dy;
+  const pos = prompter.posAtY(yc);
+  prompter.holdAt(pos);
+  throttledScrub(pos);
+  const now = performance.now();
+  drag.samples.push({ t: now, y: yc });
+  while (drag.samples.length > 2 && now - drag.samples[0].t > 120) drag.samples.shift();
+}, { passive: true });
+const endDrag = (cancelled) => {
   if (!drag) return;
-  const moved = drag.moved;
+  const { moved, samples } = drag;
   drag = null;
+  setTimeout(() => showEdge(!!drag), 350);
   if (!moved) return;
-  ignorePlaybackUntil = performance.now() + 500; // let the controller's echoes of the drag settle
   sendScrub(prompter.cur, true);
+  // a quick flick keeps going
+  if (!cancelled && samples.length >= 2) {
+    const a = samples[0];
+    const b = samples[samples.length - 1];
+    const dt = (b.t - a.t) / 1000;
+    const stale = performance.now() - b.t > 80; // the finger paused before lifting: no flick
+    const v = dt > 0 ? (b.y - a.y) / dt : 0;
+    if (!stale && Math.abs(v) > 300) return startGlide(v);
+  }
+  ignorePlaybackUntil = performance.now() + 500; // let the controller's echoes of the drag settle
 };
-document.addEventListener('touchend', endDrag);
-document.addEventListener('touchcancel', endDrag);
+document.addEventListener('touchend', () => endDrag(false));
+document.addEventListener('touchcancel', () => endDrag(true));
 
 // --- Leave / re-enter full screen ----------------------------------------------------------------
 // Pinching two fingers together leaves full screen. Going back in cannot be done by a pinch: Safari only

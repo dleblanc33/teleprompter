@@ -205,9 +205,30 @@ export class Prompter {
     this.xs = xs;
     this.ys = ys;
     this.lineStarts = starts;
+    this._fitForcedLines();
     this._lastY = NaN;
     if (this.cur != null) this._paint();
     this.emitLayout();
+  }
+
+  /**
+   * The preview copies the iPad's line breaks and may not rewrap, but a different font engine can make a line
+   * a little wider than it was on the iPad. Squeeze just those lines to fit, so nothing is cut off at the right.
+   */
+  _fitForcedLines() {
+    if (!this.forced) return;
+    const lines = [...this.text.querySelectorAll('.ln')];
+    const cs = getComputedStyle(this.text);
+    const avail = this.text.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (!(avail > 0)) return;
+    for (const el of lines) el.style.transform = ''; // measure natural widths first
+    const widths = lines.map((el) => el.scrollWidth); // all reads, then all writes
+    lines.forEach((el, i) => {
+      if (widths[i] > avail + 0.5) {
+        el.style.transformOrigin = '0 50%';
+        el.style.transform = `scaleX(${avail / widths[i]})`;
+      }
+    });
   }
 
   /** Scroll position that centres the visual line containing word `w` at the reading line. */
