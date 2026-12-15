@@ -61,7 +61,8 @@ kbd { background:#2a2e34; border:1px solid var(--line); border-bottom-width:2px;
 .urls .muted { font-family: inherit; font-size: 12px; margin-top: 6px; }
 .urls { display:flex; flex-direction:column; align-items:flex-start; }
 .urls .qr { width:176px; height:176px; image-rendering:pixelated; background:#fff; border-radius:8px; margin-bottom:6px; }
-.urls .url.sel { color:var(--accent-text); }
+.urls .url { color:var(--yellow); }
+.urls .url.sel { color:var(--yellow); text-decoration:underline; text-underline-offset:3px; }
 .urls .url[title] { cursor:pointer; }
 
 .menu { position:relative; }
