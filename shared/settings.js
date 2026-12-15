@@ -1,11 +1,11 @@
 // Defaults tuned for an iPad (landscape) lying face-up on a tablet-tray beam-splitter
-// teleprompter: horizontally mirrored, large type, a narrower text column, and the
-// reading line in the upper third so the eyes stay close to the camera lens.
+// teleprompter: horizontally mirrored, large type, narrow side margins, and the
+// reading line in the middle of the screen.
 export const DEFAULT_SETTINGS = Object.freeze({
-  fontSize: 72, // px at the display's own viewport size
+  fontSize: 66, // px at the display's own viewport size
   lineHeight: 1.35,
-  margin: 10, // % of width on each side
-  readLine: 0.3, // reading position as a fraction of viewport height
+  margin: 2, // % of width on each side
+  readLine: 0.5, // reading position as a fraction of viewport height
   mirror: true,
   flip: false,
   marker: false,

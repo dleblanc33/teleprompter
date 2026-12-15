@@ -34,14 +34,6 @@ func text(_ s: String, _ x: CGFloat, _ y: CGFloat, size: CGFloat, weight: NSFont
 }
 
 // Coordinates are bottom-up. Icons are centred 200 from the top (set in package-dmg.sh).
-// the ScreenCue logo, to the left of the title (drawn from the repo's logo file)
-if let logo = NSImage(contentsOfFile: "public/icons/screencue-logo.png") {
-  let r = NSRect(x: 64, y: 344, width: 54, height: 54)
-  NSGraphicsContext.saveGraphicsState()
-  NSBezierPath(roundedRect: r, xRadius: 13, yRadius: 13).addClip()
-  logo.draw(in: r, from: .zero, operation: .sourceOver, fraction: 1.0)
-  NSGraphicsContext.restoreGraphicsState()
-}
 text("Install ScreenCue Prompter", 0, 352, size: 30, weight: .bold, color: rgb(0xf5f0ff), center: true)
 text("Drag the app onto the Applications folder", 0, 322, size: 16, color: rgb(0xf5f0ff, 0.75), center: true)
 
