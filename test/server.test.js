@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { WebSocket } from 'ws';
 import { startServers } from '../server/index.js';
 
@@ -18,7 +21,7 @@ const until = async (fn, ms = 1500) => {
 };
 
 test('end to end over real WebSockets + static serving', async (t) => {
-  const s = await startServers({ port: 0, httpsPort: 0, certs: null });
+  const s = await startServers({ port: 0, httpsPort: 0, certs: null, dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'tp-data-')) });
   t.after(() => s.close());
 
   const ctl = await open(s.port);
@@ -52,7 +55,7 @@ test('end to end over real WebSockets + static serving', async (t) => {
 });
 
 test('cross-site WebSocket origins are refused', async (t) => {
-  const s = await startServers({ port: 0, httpsPort: 0, certs: null });
+  const s = await startServers({ port: 0, httpsPort: 0, certs: null, dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'tp-data-')) });
   t.after(() => s.close());
   await assert.rejects(open(s.port, 'http://evil.example'));
   const ok = await open(s.port, `http://127.0.0.1:${s.port}`);

@@ -83,7 +83,7 @@ test('request guard: POST, loopback, custom header, same origin only', () => {
 });
 
 test('HTTP endpoints refuse requests without the custom header', async (t) => {
-  const s = await startServers({ port: 0, httpsPort: 0, certs: null });
+  const s = await startServers({ port: 0, httpsPort: 0, certs: null, dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'tp-data-')) });
   t.after(() => s.close());
   const base = `http://127.0.0.1:${s.port}`;
   assert.equal((await fetch(base + '/api/update/apply', { method: 'POST' })).status, 403);

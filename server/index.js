@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import { RoomManager, normalizeRoom } from './rooms.js';
+import { ScriptLibrary, cleanName, defaultDataDir, MAX_TEXT } from './library.js';
 import { checkUpdates, applyUpdate, isLoopback, isLocalControlRequest } from './update.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -72,7 +73,31 @@ const BUILD = versionInfo();
 const SUPERVISED = process.env.TP_SUPERVISED === '1'; // set by Teleprompter.command, which restarts on exit code 75
 let updating = false;
 
-export function createApp({ publicUrls = () => ({}) } = {}) {
+function readJson(req, limit = 700_000) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    let tooBig = false;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) {
+        tooBig = true; // keep draining so the client can finish sending and read our answer
+        chunks.length = 0;
+      } else if (!tooBig) chunks.push(c);
+    });
+    req.on('end', () => {
+      if (tooBig) return reject(Object.assign(new Error('Script is too large.'), { status: 413 }));
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString() || '{}'));
+      } catch {
+        reject(Object.assign(new Error('Invalid JSON.'), { status: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+export function createApp({ publicUrls = () => ({}), library = null } = {}) {
   const rooms = new RoomManager();
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 });
 
@@ -127,6 +152,36 @@ export function createApp({ publicUrls = () => ({}) } = {}) {
         const canUpdate = isLoopback(req.socket.remoteAddress); // zip copies get an explanation from the check itself
         send(200, JSON.stringify({ lan: lanAddresses(), build: BUILD, canUpdate, supervised: SUPERVISED, ...publicUrls() }), TYPES['.json']);
       });
+      return;
+    }
+    if (u.pathname === '/api/scripts' || u.pathname.startsWith('/api/scripts/')) {
+      const json = (code, obj) => send(code, JSON.stringify(obj), TYPES['.json']);
+      if (!isLocalControlRequest(req, ['GET', 'POST', 'PUT', 'DELETE'])) return json(403, { error: 'Saved scripts are only available on the computer running the server.' });
+      if (!library) return json(503, { error: 'Script library unavailable.' });
+      const id = u.pathname.slice('/api/scripts/'.length);
+      const isItem = u.pathname.startsWith('/api/scripts/') && id;
+      (async () => {
+        if (!isItem && req.method === 'GET') return json(200, library.list());
+        if (!isItem && req.method === 'POST') {
+          const b = await readJson(req);
+          const name = cleanName(b.name);
+          if (!name || typeof b.text !== 'string' || b.text.length > MAX_TEXT) return json(400, { error: 'A name (up to 100 characters) and the script text are required.' });
+          return json(201, library.create({ name, text: b.text }));
+        }
+        if (isItem && req.method === 'GET') {
+          const r = library.get(id);
+          return r ? json(200, r) : json(404, { error: 'Script not found.' });
+        }
+        if (isItem && req.method === 'PUT') {
+          const b = await readJson(req);
+          const name = cleanName(b.name);
+          if (!name || typeof b.text !== 'string' || b.text.length > MAX_TEXT) return json(400, { error: 'A name (up to 100 characters) and the script text are required.' });
+          const r = library.update(id, { name, text: b.text });
+          return r ? json(200, r) : json(404, { error: 'Script not found.' });
+        }
+        if (isItem && req.method === 'DELETE') return library.remove(id) ? json(200, { ok: true }) : json(404, { error: 'Script not found.' });
+        return json(405, { error: 'Method not allowed.' });
+      })().catch((e) => json(e.status || 500, { error: e.message || 'Server error.' }));
       return;
     }
     if (u.pathname === '/api/update/check' || u.pathname === '/api/update/apply') {
@@ -210,9 +265,9 @@ function readCerts() {
 }
 
 /** Start HTTP (and HTTPS when certs exist). Resolves with listening info. */
-export async function startServers({ port = 3000, httpsPort = 3443, host = '0.0.0.0', certs = readCerts() } = {}) {
+export async function startServers({ port = 3000, httpsPort = 3443, host = '0.0.0.0', certs = readCerts(), dataDir = defaultDataDir() } = {}) {
   const urls = {};
-  const app = createApp({ publicUrls: () => urls });
+  const app = createApp({ publicUrls: () => urls, library: new ScriptLibrary(dataDir) });
   const servers = [];
   const listen = (srv, p) =>
     new Promise((resolve, reject) => {

@@ -76,9 +76,9 @@ export async function applyUpdate(root) {
 
 export const isLoopback = (addr = '') => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
 
-/** Guard for state-changing endpoints: this computer only, same origin, custom header. */
-export function isLocalControlRequest(req) {
-  if (req.method !== 'POST') return false;
+/** Guard for private endpoints: this computer only, same origin, custom header (POST by default). */
+export function isLocalControlRequest(req, methods = ['POST']) {
+  if (!methods.includes(req.method)) return false;
   if (!isLoopback(req.socket.remoteAddress)) return false;
   if (req.headers['x-requested-with'] !== 'teleprompter') return false;
   const origin = req.headers.origin;

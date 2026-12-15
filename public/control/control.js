@@ -1,6 +1,6 @@
 import { Connection } from '/lib/connection.js';
 import { Prompter } from '/lib/prompter.js';
-import { parseScript, paragraphJump, paragraphIndexAt, tokenIndexForWord, wordForToken, COLORS, stripColorTags, lastColorTag } from '/shared/script.js';
+import { hashText, parseScript, paragraphJump, paragraphIndexAt, tokenIndexForWord, wordForToken, COLORS, stripColorTags, lastColorTag } from '/shared/script.js';
 import { posAt, clamp } from '/shared/timing.js';
 import { DEFAULT_SETTINGS, DEFAULT_WPM, sanitizeSettings } from '/shared/settings.js';
 import { VoiceFollower } from './voice.js';
@@ -23,6 +23,9 @@ Press the space bar to start scrolling. Use the up and down arrows to change the
 // ---- state -----------------------------------------------------------------
 const saved = (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } })();
 let script = typeof saved.script === 'string' ? saved.script : SAMPLE;
+let curId = saved.curId || null; // saved-script library: which script is loaded, and a hash of it as saved
+let curName = saved.curName || '';
+let savedHash = saved.savedHash || null;
 let settings = sanitizeSettings(saved.settings, DEFAULT_SETTINGS);
 let wpm = clamp(Number(saved.wpm) || DEFAULT_WPM, 40, 320);
 let countdownSecs = [0, 3, 5, 10].includes(saved.countdown) ? saved.countdown : 0;
@@ -144,7 +147,7 @@ function scheduleSave() {
 }
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ script, settings, wpm, room, countdown: countdownSecs, pos: currentPos() }));
+    localStorage.setItem(STORE, JSON.stringify({ script, settings, wpm, room, countdown: countdownSecs, pos: currentPos(), curId, curName, savedHash }));
   } catch { /* quota or private mode */ }
 }
 window.addEventListener('beforeunload', save);
@@ -162,6 +165,7 @@ function onScriptChanged() {
   conn.send({ type: 'state', script });
   if (model.pos > total()) sendPlayback({ pos: total() });
   updateTransportUI();
+  updateScriptName();
   scheduleSave();
 }
 scriptEl.addEventListener('input', () => {
@@ -647,3 +651,146 @@ function applyColor(name) {
   }
   ta.setSelectionRange(a, a + next.length);
 }
+
+// ---- saved scripts (stored on the computer running the server) ---------------------
+const libApi = async (method, url, body) => {
+  const r = await fetch(url, {
+    method,
+    headers: { 'X-Requested-With': 'teleprompter', 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  return data;
+};
+const libMsg = (t, bad = false) => { $('libMsg').textContent = t; $('libMsg').style.color = bad ? 'var(--warn)' : ''; };
+
+function isDirty() {
+  if (curId) return hashText(script) !== savedHash;
+  return script.trim() !== '' && script !== SAMPLE; // an untitled, edited script
+}
+function updateScriptName() {
+  const el = $('scriptName');
+  el.replaceChildren();
+  el.append(curId ? curName : 'Untitled');
+  if (isDirty()) {
+    const d = document.createElement('span');
+    d.className = 'dirty';
+    d.textContent = ' •';
+    d.title = 'Unsaved changes';
+    el.append(d);
+  }
+}
+
+function setLibMenu(open) {
+  $('libPanel').hidden = !open;
+  $('libBtn').setAttribute('aria-expanded', String(open));
+  if (open) {
+    $('libName').value = curName;
+    libMsg('');
+    refreshLibrary();
+    setTimeout(() => $('libName').focus(), 0);
+  }
+}
+$('libBtn').addEventListener('click', (e) => { e.stopPropagation(); setLibMenu($('libPanel').hidden); });
+document.addEventListener('click', (e) => { if (!e.target.closest('#libMenu')) $('libPanel').hidden = true; });
+
+async function refreshLibrary() {
+  const box = $('libList');
+  try {
+    const items = await libApi('GET', '/api/scripts');
+    box.replaceChildren();
+    if (!items.length) {
+      const d = document.createElement('div');
+      d.className = 'libEmpty';
+      d.textContent = 'No saved scripts yet. Name the current script above and press Save.';
+      box.append(d);
+      return;
+    }
+    for (const it of items) {
+      const row = document.createElement('div');
+      row.className = 'libItem' + (it.id === curId ? ' cur' : '');
+      const info = document.createElement('div');
+      info.className = 'info';
+      const nm = document.createElement('div');
+      nm.className = 'nm';
+      nm.textContent = it.name;
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = `${it.words} words · ${new Date(it.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`;
+      info.append(nm, meta);
+      const open = document.createElement('button');
+      open.textContent = 'Open';
+      open.addEventListener('click', () => openScript(it.id));
+      const del = document.createElement('button');
+      del.className = 'del';
+      del.textContent = 'Delete';
+      del.addEventListener('click', () => deleteScript(it));
+      row.append(info, open, del);
+      box.append(row);
+    }
+  } catch (e) {
+    box.replaceChildren();
+    libMsg(e.message, true);
+  }
+}
+
+async function openScript(id) {
+  if (id !== curId && isDirty() && !confirm('Open this script? Unsaved changes to the current script will be lost.')) return;
+  try {
+    const r = await libApi('GET', `/api/scripts/${id}`);
+    scriptEl.value = r.text;
+    curId = r.id;
+    curName = r.name;
+    savedHash = hashText(r.text);
+    manual();
+    cancelCountdown();
+    onScriptChanged();
+    sendPlayback({ playing: false, pos: 0, ease: 0 });
+    $('libPanel').hidden = true;
+  } catch (e) {
+    libMsg(e.message, true);
+  }
+}
+
+async function saveScript(asNew) {
+  const name = $('libName').value.trim() || curName;
+  if (!name) { libMsg('Give the script a name first.', true); $('libName').focus(); return; }
+  try {
+    const body = { name, text: scriptEl.value };
+    const r = curId && !asNew ? await libApi('PUT', `/api/scripts/${curId}`, body) : await libApi('POST', '/api/scripts', body);
+    curId = r.id;
+    curName = r.name;
+    savedHash = hashText(r.text);
+    updateScriptName();
+    scheduleSave();
+    libMsg(`Saved “${r.name}”.`);
+    refreshLibrary();
+  } catch (e) {
+    libMsg(e.message, true);
+  }
+}
+
+async function deleteScript(it) {
+  if (!confirm(`Delete “${it.name}”? This cannot be undone.`)) return;
+  try {
+    await libApi('DELETE', `/api/scripts/${it.id}`);
+    if (it.id === curId) { curId = null; curName = ''; savedHash = null; updateScriptName(); scheduleSave(); }
+    libMsg(`Deleted “${it.name}”.`);
+    refreshLibrary();
+  } catch (e) {
+    libMsg(e.message, true);
+  }
+}
+
+$('libSave').addEventListener('click', () => saveScript(false));
+$('libSaveNew').addEventListener('click', () => saveScript(true));
+$('libName').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveScript(false); if (e.key === 'Escape') $('libPanel').hidden = true; });
+// Cmd/Ctrl+S: save, or open the panel to name it
+window.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.code === 'KeyS') {
+    e.preventDefault();
+    if (curId) { $('libName').value = $('libName').value || curName; saveScript(false); } else setLibMenu(true);
+  }
+});
+updateScriptName();
