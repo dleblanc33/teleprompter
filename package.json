@@ -1,6 +1,6 @@
 {
   "name": "teleprompter",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Web teleprompter: iPad display + computer controller, synced over WebSockets",
   "type": "module",
   "private": true,
@@ -11,7 +11,7 @@
     "start": "node server/index.js",
     "test": "node --test",
     "cert": "node scripts/cert.js",
-    "icons": "node scripts/make-icons.js"
+    "icons": "swift scripts/make-icon.swift"
   },
   "dependencies": {
     "ws": "^8.18.0"
