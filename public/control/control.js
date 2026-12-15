@@ -86,19 +86,36 @@ prompter.setContent(parsed);
 prompter.setModel(model);
 prompter.start();
 
+// The preview is always the iPad's own resolution (reported by the display, remembered between
+// sessions) scaled to fit, so wrapping and proportions match what is on the glass.
+const IPAD_DEFAULT = { w: 1194, h: 834 }; // 11-inch iPad, landscape (used until a display reports its size)
+let displaySize = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem('tp.displaySize'));
+    if (v && v.w > 0 && v.h > 0) return v;
+  } catch { /* ignore */ }
+  return IPAD_DEFAULT;
+})();
 function updatePreviewSize() {
   const d = displays.find((x) => x.w && x.h);
-  const w = d ? d.w : 1194;
-  const h = d ? d.h : 834;
-  const box = $('previewBox');
-  const scale = box.clientWidth / w;
+  if (d && (d.w !== displaySize.w || d.h !== displaySize.h)) {
+    displaySize = { w: d.w, h: d.h };
+    try { localStorage.setItem('tp.displaySize', JSON.stringify(displaySize)); } catch { /* ignore */ }
+  }
+  const { w, h } = displaySize;
+  const availW = Math.max(200, $('right').clientWidth - 6);
+  const maxH = Math.max(240, window.innerHeight * 0.62); // keep the controls reachable under it
+  const scale = Math.min(availW / w, maxH / h);
   const p = $('preview');
   p.style.width = w + 'px';
   p.style.height = h + 'px';
   p.style.transform = `scale(${scale})`;
+  const box = $('previewBox');
+  box.style.width = Math.round(w * scale) + 'px';
   box.style.height = Math.round(h * scale) + 'px';
 }
-new ResizeObserver(updatePreviewSize).observe($('previewBox'));
+new ResizeObserver(updatePreviewSize).observe($('right'));
+window.addEventListener('resize', updatePreviewSize);
 
 // ---- persistence -----------------------------------------------------------
 let saveTimer = null;

@@ -23,7 +23,7 @@ main { display:grid; grid-template-columns: minmax(260px, 0.75fr) minmax(460px, 
 textarea { flex:1; min-height:200px; resize:none; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:14px; font:16px/1.5 Georgia, serif; }
 .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:8px; }
 .urls div { margin:2px 0; font-family:ui-monospace, Menlo, monospace; font-size:13px; color:var(--text); word-break:break-all; }
-#previewBox { background:#000; border:1px solid var(--line); border-radius:10px; overflow:hidden; position:relative; width:100%; }
+#previewBox { flex:none; align-self:center; background:#000; box-shadow:0 0 0 1px var(--line); border-radius:6px; overflow:hidden; position:relative; }
 #preview { position:absolute; left:0; top:0; transform-origin:0 0; }
 #progress { height:12px; background:#2a2e34; border-radius:6px; cursor:pointer; overflow:hidden; }
 #progressFill { height:100%; width:0; background:var(--accent); }
