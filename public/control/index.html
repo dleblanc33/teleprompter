@@ -34,7 +34,19 @@
 <main>
   <section id="left">
     <div class="bar">
-      <h2>Script</h2>
+      <div class="menu" id="libMenu">
+        <button id="libBtn" aria-haspopup="true" aria-expanded="false" title="Save and open scripts (Cmd/Ctrl+S saves)">Scripts ▾</button>
+        <div id="libPanel" hidden>
+          <div class="libSave">
+            <input id="libName" placeholder="Name this script" maxlength="100" autocomplete="off">
+            <button id="libSave" class="primary">Save</button>
+            <button id="libSaveNew" title="Keep the current one and save this as a new script">Save as new</button>
+          </div>
+          <div id="libList"></div>
+          <div id="libMsg" class="muted small"></div>
+        </div>
+      </div>
+      <span id="scriptName"></span>
       <span id="wordCount" class="muted"></span>
       <div class="spacer"></div>
       <label class="btn">Import .txt<input id="file" type="file" accept=".txt,text/plain" hidden></label>

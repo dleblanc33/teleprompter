@@ -69,6 +69,10 @@ In Safari: Share → **Add to Home Screen**. The icon opens the display full scr
 | Reading-line marker | Subtle arrow and line at the reading position (off by default) |
 | Preview | Exactly what the iPad shows; the bar underneath is your place in the script (click to jump) |
 
+### Saved scripts
+
+Press **Scripts ▾** above the script box. Type a name and press **Save** to keep the current script. **Save as new** keeps the original and saves a copy. The list shows each saved script with **Open** and **Delete**. A dot (•) after the script's name means it has unsaved changes. `Cmd/Ctrl+S` saves too. Saved scripts live on the computer running the server, in `~/Library/Application Support/Teleprompter/scripts` on a Mac (`%APPDATA%\Teleprompter` on Windows, `~/.teleprompter` elsewhere; set `TP_DATA_DIR` to change it). That folder is outside the project, so updating or replacing the app never touches your scripts. They are only available from the controller on that same computer. To move them to another computer, copy that folder.
+
 ### Coloring parts of the script (e.g. one color per speaker)
 
 Use the **Color** buttons above the script box. With text selected, the color applies to the selection. With nothing selected, it applies to the paragraph where the cursor is. **Plain** removes colors the same way.

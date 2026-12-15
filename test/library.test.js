@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { ScriptLibrary, cleanName } from '../server/library.js';
+import { startServers } from '../server/index.js';
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tp-lib-'));
+
+test('create, list, get, update, remove', async () => {
+  const lib = new ScriptLibrary(tmp());
+  assert.deepEqual(lib.list(), []);
+  const a = lib.create({ name: 'Sunday talk', text: 'one two three' });
+  await new Promise((r) => setTimeout(r, 5));
+  const b = lib.create({ name: 'Intro', text: 'hello world' });
+  assert.deepEqual(lib.list().map((x) => x.name), ['Intro', 'Sunday talk'], 'newest first');
+  assert.equal(lib.list()[1].words, 3);
+  assert.equal(lib.get(a.id).text, 'one two three');
+  await new Promise((r) => setTimeout(r, 5));
+  const u = lib.update(a.id, { name: 'Sunday talk v2', text: 'one two three four' });
+  assert.equal(u.created, a.created);
+  assert.ok(u.updated > a.updated);
+  assert.equal(lib.list()[0].name, 'Sunday talk v2', 'updated moves to the top');
+  assert.equal(lib.remove(b.id), true);
+  assert.equal(lib.remove(b.id), false);
+  assert.equal(lib.get(b.id), null);
+});
+
+test('ids are validated: no path traversal, unknown ids are not found', () => {
+  const dir = tmp();
+  const lib = new ScriptLibrary(dir);
+  fs.writeFileSync(path.join(dir, 'secret.json'), '{"text":"nope"}');
+  assert.equal(lib.get('../secret'), null);
+  assert.equal(lib.get('..%2fsecret'), null);
+  assert.equal(lib.remove('../secret'), false);
+  assert.equal(lib.update('../secret', { name: 'x', text: 'y' }), null);
+  assert.ok(fs.existsSync(path.join(dir, 'secret.json')));
+});
+
+test('corrupt files are skipped; no temp files left behind; names are cleaned', () => {
+  const dir = tmp();
+  const lib = new ScriptLibrary(dir);
+  const a = lib.create({ name: 'ok', text: 'fine' });
+  fs.writeFileSync(path.join(lib.dir, '00000000-0000-4000-8000-000000000000.json'), '{broken');
+  assert.deepEqual(lib.list().map((x) => x.id), [a.id]);
+  assert.deepEqual(fs.readdirSync(lib.dir).filter((f) => f.endsWith('.tmp')), []);
+  assert.equal(cleanName('  Big   talk \n'), 'Big talk');
+  assert.equal(cleanName('   '), null);
+  assert.equal(cleanName('x'.repeat(101)), null);
+  assert.equal(cleanName(5), null);
+});
+
+test('HTTP API: guarded, CRUD works, bad input rejected', async (t) => {
+  const s = await startServers({ port: 0, httpsPort: 0, certs: null, dataDir: tmp() });
+  t.after(() => s.close());
+  const base = `http://127.0.0.1:${s.port}`;
+  const H = { 'X-Requested-With': 'teleprompter', 'Content-Type': 'application/json' };
+  const call = (method, url, body, headers = H) => fetch(base + url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+
+  assert.equal((await call('GET', '/api/scripts', null, {})).status, 403, 'needs the custom header');
+  assert.equal((await call('GET', '/api/scripts', null, { ...H, Origin: 'http://evil.example' })).status, 403, 'same origin only');
+
+  const created = await call('POST', '/api/scripts', { name: 'Demo', text: 'a b c' });
+  assert.equal(created.status, 201);
+  const rec = await created.json();
+  assert.equal((await (await call('GET', '/api/scripts')).json()).length, 1);
+  assert.equal((await (await call('GET', `/api/scripts/${rec.id}`)).json()).text, 'a b c');
+
+  const upd = await call('PUT', `/api/scripts/${rec.id}`, { name: 'Demo 2', text: 'a b c d' });
+  assert.equal((await upd.json()).name, 'Demo 2');
+
+  assert.equal((await call('POST', '/api/scripts', { name: '', text: 'x' })).status, 400);
+  assert.equal((await call('POST', '/api/scripts', { name: 'n', text: 5 })).status, 400);
+  assert.equal((await call('GET', '/api/scripts/not-a-real-id')).status, 404);
+  assert.equal((await call('POST', '/api/scripts', { name: 'big', text: 'x'.repeat(800_000) })).status, 413);
+
+  assert.equal((await call('DELETE', `/api/scripts/${rec.id}`)).status, 200);
+  assert.equal((await call('DELETE', `/api/scripts/${rec.id}`)).status, 404);
+  assert.equal((await (await call('GET', '/api/scripts')).json()).length, 0);
+});
