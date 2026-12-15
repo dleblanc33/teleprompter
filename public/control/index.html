@@ -109,6 +109,11 @@
         <span id="micLabel" class="muted small ellipsis">–</span>
         <div id="meter"><div id="meterFill"></div></div>
       </div>
+      <div class="leadRow">
+        <span class="muted small" title="How many words the text runs AHEAD of your voice. If the text trails you, raise it. If it gets there before you, lower it.">Lead ⓘ</span>
+        <input id="voiceLead" type="range" min="0" max="10" step="0.5" aria-label="Voice tracking lead in words">
+        <span id="voiceLeadOut" class="muted small"></span>
+      </div>
       <div class="heard ellipsis"><span class="muted">Hearing:</span> <span id="heard">–</span></div>
       <div class="heard ellipsis"><span class="muted">You are here:</span> <span id="where">–</span></div>
       <div id="voiceMsg" class="warn-text small"></div>

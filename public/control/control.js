@@ -25,6 +25,7 @@ const saved = (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {
 let script = typeof saved.script === 'string' ? saved.script : SAMPLE;
 let curId = saved.curId || null; // saved-script library: which script is loaded, and a hash of it as saved
 let curName = saved.curName || '';
+let voiceLead = Number.isFinite(Number(saved.voiceLead)) && saved.voiceLead !== undefined ? clamp(Number(saved.voiceLead), 0, 10) : 3; // words the text runs ahead of the voice
 let savedHash = saved.savedHash || null;
 let settings = sanitizeSettings(saved.settings, DEFAULT_SETTINGS);
 let wpm = clamp(Number(saved.wpm) || DEFAULT_WPM, 40, 320);
@@ -147,7 +148,7 @@ function scheduleSave() {
 }
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ script, settings, wpm, room, countdown: countdownSecs, pos: currentPos(), curId, curName, savedHash }));
+    localStorage.setItem(STORE, JSON.stringify({ script, settings, wpm, room, countdown: countdownSecs, pos: currentPos(), curId, curName, savedHash, voiceLead }));
   } catch { /* quota or private mode */ }
 }
 window.addEventListener('beforeunload', save);
@@ -293,7 +294,9 @@ function manual() {
 }
 
 function togglePlay() {
-  manual();
+  const wasVoicePlaying = voiceOn && model.playing;
+  manual(); // leaving voice mode also stops the text where it is
+  if (wasVoicePlaying) return; // that was the pause
   if (cd) return cancelCountdown();
   if (model.playing) return sendPlayback({ playing: false });
   const atEnd = currentPos() >= total() - 0.5;
@@ -382,7 +385,16 @@ $('resetSettings').addEventListener('click', () => {
 });
 
 // ---- voice -----------------------------------------------------------------
-const motion = new VoiceMotion({ baseWpm: wpm });
+const motion = new VoiceMotion({ baseWpm: wpm, minLead: voiceLead });
+$('voiceLead').value = voiceLead;
+const showLead = () => { $('voiceLeadOut').textContent = `${voiceLead} word${voiceLead === 1 ? '' : 's'}`; };
+showLead();
+$('voiceLead').addEventListener('input', () => {
+  voiceLead = Number($('voiceLead').value);
+  motion.minLead = voiceLead; // takes effect on the next reported position
+  showLead();
+  scheduleSave();
+});
 const voice = new VoiceFollower({
   onMove: ({ tokenPos }) => {
     if (!voiceOn) return;
@@ -416,6 +428,8 @@ function setVoice(on, message = '') {
     voice.start(tokenIndexForWord(parsed, pos));
   } else {
     voice.stop();
+    // Voice tracking keeps the text gliding between reports; when it is switched off, stop where we are.
+    if (model.playing) sendPlayback({ playing: false, pos: currentPos(), ease: 300 });
     $('voiceStatus').textContent = 'off';
     $('voiceStatus').className = 'pill';
     $('confFill').style.width = '0';

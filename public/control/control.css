@@ -114,3 +114,7 @@ button.primary.danger:hover { background:#d9413e; }
 .libItem .info { cursor:pointer; border-radius:6px; padding:2px 4px; margin:-2px -4px; }
 .libItem .info:hover, .libItem .info:focus-visible { background:#2d3238; outline:none; }
 .libItem .info:hover .nm { color:var(--accent); }
+
+.leadRow { display:flex; align-items:center; gap:8px; }
+.leadRow input { flex:1; }
+.leadRow #voiceLeadOut { min-width:4.5em; text-align:right; }
