@@ -35,14 +35,24 @@ else
   exit 1
 fi
 
-PORT=$PORT HTTPS_PORT=$((PORT + 443)) "$NODE" server/index.js &
-SERVER=$!
-trap 'kill $SERVER 2>/dev/null' EXIT INT TERM HUP
-caffeinate -i -w $SERVER &   # keep the Mac awake while the server runs
+caffeinate -i -w $$ &   # keep the Mac awake while this window is open
 
-for _ in $(seq 1 50); do
-  [ "$(curl -fs --max-time 1 "http://localhost:$PORT/health" 2>/dev/null)" = "teleprompter ok" ] && break
-  sleep 0.1
+# Open Chrome once the server answers (first start only).
+(
+  for _ in $(seq 1 50); do
+    [ "$(curl -fs --max-time 1 "http://localhost:$PORT/health" 2>/dev/null)" = "teleprompter ok" ] && break
+    sleep 0.1
+  done
+  open_controller "$PORT"
+) &
+
+# Exit code 75 means "restart me" (the in-app update button asks for it).
+NODE_PID=""
+trap 'kill $NODE_PID 2>/dev/null; exit 0' INT TERM HUP
+while true; do
+  TP_SUPERVISED=1 PORT=$PORT HTTPS_PORT=$((PORT + 443)) "$NODE" server/index.js &
+  NODE_PID=$!
+  wait $NODE_PID
+  [ $? -eq 75 ] || break
+  echo "Restarting after update..."
 done
-open_controller "$PORT"
-wait $SERVER

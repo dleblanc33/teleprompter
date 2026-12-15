@@ -163,7 +163,7 @@ $('newRoom').addEventListener('click', () => {
 });
 
 let info = null;
-fetch('/api/info').then((r) => r.json()).then((i) => { info = i; renderUrls(); renderVersion(); }).catch(() => {});
+fetch('/api/info').then((r) => r.json()).then((i) => { info = i; renderUrls(); renderVersion(); $('updateRow').hidden = !i.canUpdate; }).catch(() => {});
 function renderVersion() {
   const b = info?.build;
   if (!b) return;
@@ -456,3 +456,63 @@ window.addEventListener('keyup', (e) => {
 });
 
 updateTransportUI();
+
+// ---- update from GitHub (git checkouts, this computer only) -----------------
+const postJson = (url) =>
+  fetch(url, { method: 'POST', headers: { 'X-Requested-With': 'teleprompter' } }).then(async (r) => {
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
+    return body;
+  });
+const updMsg = (t) => { $('updateMsg').textContent = t; };
+
+$('checkUpdate').addEventListener('click', async () => {
+  $('applyUpdate').hidden = true;
+  updMsg('Checking…');
+  try {
+    const r = await postJson('/api/update/check');
+    if (!r.supported) return updMsg('Updates come from a new zip file, not git.');
+    if (r.error) return updMsg(r.error);
+    if (r.behind > 0) {
+      if (r.dirty) return updMsg(`${r.behind} update(s) available, but you have uncommitted changes in this folder. Commit or discard them first.`);
+      if (r.ahead > 0) return updMsg(`${r.behind} update(s) available, but this copy also has ${r.ahead} local commit(s), so it cannot fast-forward.`);
+      updMsg(`${r.behind} update(s) available: ${r.summary.join('; ')}`);
+      $('applyUpdate').hidden = false;
+    } else {
+      updMsg(`Up to date on ${r.branch}.`);
+    }
+  } catch (e) {
+    updMsg(e.message);
+  }
+});
+
+$('applyUpdate').addEventListener('click', async () => {
+  $('applyUpdate').hidden = true;
+  updMsg('Updating…');
+  try {
+    const r = await postJson('/api/update/apply');
+    if (!r.ok) return updMsg(r.error);
+    if (!r.changed) return updMsg('Already up to date.');
+    if (r.restartNeeded && !info.supervised) {
+      return updMsg('Updated. Stop the server (Ctrl-C) and start it again, then reload this page and the iPad display.');
+    }
+    if (r.restartNeeded) {
+      updMsg('Updated. Restarting the server…');
+      // wait for it to go down and come back, then reload
+      let up = false;
+      for (let i = 0; i < 80; i++) {
+        await new Promise((res) => setTimeout(res, 500));
+        try {
+          const ok = (await (await fetch('/health', { cache: 'no-store' })).text()) === 'teleprompter ok';
+          if (up && ok) return location.reload();
+          if (!ok) up = true;
+        } catch { up = true; }
+      }
+      return updMsg('Updated. Reload this page and the iPad display.');
+    }
+    updMsg('Updated. Reloading…');
+    setTimeout(() => location.reload(), 600);
+  } catch (e) {
+    updMsg(e.message);
+  }
+});

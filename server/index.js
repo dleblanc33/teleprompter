@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import { RoomManager, normalizeRoom } from './rooms.js';
+import { checkUpdates, applyUpdate, isCheckout, isLoopback, isLocalControlRequest } from './update.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -67,6 +68,8 @@ function resolveStatic(urlPath) {
 }
 
 const BUILD = versionInfo();
+const SUPERVISED = process.env.TP_SUPERVISED === '1'; // set by Teleprompter.command, which restarts on exit code 75
+let updating = false;
 
 export function createApp({ publicUrls = () => ({}) } = {}) {
   const rooms = new RoomManager();
@@ -119,7 +122,26 @@ export function createApp({ publicUrls = () => ({}) } = {}) {
     }
     if (u.pathname === '/health') return send(200, 'teleprompter ok');
     if (u.pathname === '/api/info') {
-      return send(200, JSON.stringify({ lan: lanAddresses(), build: BUILD, ...publicUrls() }), TYPES['.json']);
+      isCheckout(ROOT).then((git) => {
+        const canUpdate = git && isLoopback(req.socket.remoteAddress);
+        send(200, JSON.stringify({ lan: lanAddresses(), build: BUILD, canUpdate, supervised: SUPERVISED, ...publicUrls() }), TYPES['.json']);
+      });
+      return;
+    }
+    if (u.pathname === '/api/update/check' || u.pathname === '/api/update/apply') {
+      if (!isLocalControlRequest(req)) return send(403, JSON.stringify({ error: 'Updates can only be run from the controller on this computer.' }), TYPES['.json']);
+      if (updating) return send(409, JSON.stringify({ error: 'An update is already running.' }), TYPES['.json']);
+      updating = true;
+      const job = u.pathname.endsWith('check') ? checkUpdates(ROOT) : applyUpdate(ROOT);
+      job
+        .then((r) => {
+          send(200, JSON.stringify(r), TYPES['.json']);
+          // Launcher restarts us on exit code 75; under plain `npm start` the user restarts manually.
+          if (r.restartNeeded && SUPERVISED) setTimeout(() => process.exit(75), 400);
+        })
+        .catch((e) => send(500, JSON.stringify({ error: String(e.message || e) }), TYPES['.json']))
+        .finally(() => { updating = false; });
+      return;
     }
     if (u.pathname === '/manifest.webmanifest') {
       const room = normalizeRoom(u.searchParams.get('room'));
