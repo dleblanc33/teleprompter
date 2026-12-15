@@ -49,7 +49,7 @@
 
   <section id="right">
     <div id="previewBox"><div id="preview"></div></div>
-    <div id="progress" title="Click to jump"><div id="progressFill"></div></div>
+    <div id="progress" title="Click to jump to that point in the script"><div id="progressFill"></div></div>
     <div id="posInfo" class="muted"></div>
 
     <div class="row transport">
@@ -63,7 +63,7 @@
     </div>
 
     <div class="grid">
-      <label>Speed <output id="wpmOut"></output>
+      <label title="Shortcut: ↑ faster, ↓ slower (hold Shift for bigger steps)">Speed <output id="wpmOut"></output>
         <input id="wpm" type="range" min="40" max="320" step="1"></label>
       <label>Font size <output id="fontSizeOut"></output>
         <input id="fontSize" type="range" min="24" max="200" step="1"></label>
@@ -84,9 +84,9 @@
     <div id="voice" class="card">
       <div class="bar">
         <h3>Voice tracking</h3>
-        <label class="switch"><input id="voiceOn" type="checkbox"> <span>Follow my voice</span></label>
+        <label class="switch" title="Shortcut: V"><input id="voiceOn" type="checkbox"> <span>Follow my voice</span></label>
         <div class="spacer"></div>
-        <span id="voiceStatus" class="pill">off</span>
+        <span id="voiceStatus" class="pill" title="Voice tracking state (toggle with V)">off</span>
       </div>
       <div id="voiceBody">
         <div class="meterRow"><span class="muted">Mic:</span> <span id="micLabel" class="muted">–</span>
