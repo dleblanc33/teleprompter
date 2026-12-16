@@ -165,10 +165,13 @@ const macIsOpen = () => mac.isOpen || (macNative && macWindows > 0);
 function updateMacBtn() {
   const open = macIsOpen();
   $('macBtn').classList.toggle('on', open);
-  $('macBtn').textContent = open ? 'Close Mac prompter' : 'Open Mac prompter';
-  $('macHelp').textContent = macNative
-    ? 'Read the script in a small window at the top centre of the screen, right under the camera, for recording on this Mac. It stays on top of other apps and voice tracking follows you. Drag it to move it.'
-    : 'Read the script in a small window that stays on top of other apps, for recording on this Mac. It opens in the lower right: drag it under the camera. Voice tracking follows you.';
+  $('macBtn').setAttribute('aria-pressed', String(open));
+  $('macBtn').setAttribute('aria-label', open ? 'Close Mac prompter' : 'Open Mac prompter');
+  $('macBtn').title = open
+    ? 'Close Mac prompter'
+    : macNative
+      ? 'Open Mac prompter: the script in a small window at the top centre of the screen, right under the camera, for recording on this Mac. It stays on top of other apps and voice tracking follows you.'
+      : 'Open Mac prompter: the script in a small window that stays on top of other apps, for recording on this Mac. It opens in the lower right: drag it under the camera. Voice tracking follows you.';
 }
 macApi('GET').then((r) => { macNative = !!r.available; updateMacBtn(); }).catch(() => {});
 

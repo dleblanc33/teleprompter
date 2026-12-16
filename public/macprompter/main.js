@@ -37,7 +37,7 @@ conn
     if (s.playback) view.setModel({ ...s.playback, ease: 0 }); // snap on (re)join
     view.setCountdown(s.countdown);
   })
-  .on('error', () => view.setHint('This window has no room code. Open it from the controller: ⋯, then Open Mac prompter.'))
+  .on('error', () => view.setHint('This window has no room code. Open it from the controller with the person button at the top right.'))
   .on('state', (m) => { if (typeof m.script === 'string') view.setContent(m.script); })
   .on('playback', (m) => view.setModel(m))
   .on('countdown', (m) => view.setCountdown(m.n))

@@ -20,6 +20,7 @@ const ICON = {
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14M12 20V9M7.5 13.5L12 9l4.5 4.5"/></svg>',
+  top: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2.4v14H6zM19 5v14l-9.5-7z"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 };
 
@@ -61,6 +62,7 @@ export class MacView {
       `<button class="icon" data-a="voice" title="Voice tracking on / off (V)">${ICON.mic}</button>` +
       `<button class="icon" data-a="play" title="Play / pause (Space)" hidden>${ICON.play}</button>` +
       '<button data-a="slower" title="Slower (↓)" hidden>−</button><span class="wpm" hidden></span><button data-a="faster" title="Faster (↑)" hidden>+</button>' +
+      `<button class="icon" data-a="top" title="Back to the top of the script (Home)">${ICON.top}</button>` +
       '<span class="sep"></span>' +
       '<button data-a="smaller" title="Smaller text">A−</button><button data-a="bigger" title="Bigger text">A+</button>' +
       '<span class="sep"></span>' +
@@ -105,6 +107,7 @@ export class MacView {
       else if (a === 'faster') hooks.onSpeed(5);
       else if (a === 'smaller') this.setFontSize(this.fs - 2);
       else if (a === 'bigger') this.setFontSize(this.fs + 2);
+      else if (a === 'top') hooks.onSeek(0);
       else if (a === 'home') hooks.onHome?.();
       else if (a === 'close') hooks.onClose();
     });
