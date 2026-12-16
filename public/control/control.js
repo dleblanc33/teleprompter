@@ -771,8 +771,10 @@ const libApi = async (method, url, body) => {
 const libMsg = (t, bad = false) => { $('libMsg').textContent = t; $('libMsg').style.color = bad ? 'var(--warn)' : ''; };
 
 function isDirty() {
-  if (curId) return hashText(script) !== savedHash;
-  return script.trim() !== '' && script !== SAMPLE; // an untitled, edited script
+  // The live text in the box, not the copy that updates 250 ms after typing stops, so a quick click never loses edits.
+  const live = scriptEl.value;
+  if (curId) return hashText(live) !== savedHash;
+  return live.trim() !== '' && live !== SAMPLE; // an untitled, edited script
 }
 function updateScriptName() {
   const el = $('scriptName');
@@ -787,106 +789,283 @@ function updateScriptName() {
   }
 }
 
-function setLibMenu(open) {
-  $('libPanel').hidden = !open;
-  $('libBtn').setAttribute('aria-expanded', String(open));
-  if (open) {
-    $('libName').value = curName;
-    libMsg('');
-    refreshLibrary();
-    setTimeout(() => $('libName').focus(), 0);
-  }
+// ---- the Scripts popup: folders, open, rename, move, delete, new ----------------------
+const cleanName = (n) => {
+  if (typeof n !== 'string') return null;
+  const t = n.replace(/\s+/g, ' ').trim();
+  return t.length >= 1 && t.length <= 100 ? t : null;
+};
+let libData = { scripts: [], folders: [] };
+let libFolder = (() => { try { return localStorage.getItem('tp.libFolder') || ''; } catch { return ''; } })();
+const parentOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+const baseOf = (p) => p.slice(p.lastIndexOf('/') + 1);
+const joinPath = (a, b) => (a ? `${a}/${b}` : b);
+const ICON = {
+  folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
+};
+
+function openLibrary({ focusName = false } = {}) {
+  const d = $('libDlg');
+  if (!d.open) d.showModal();
+  $('libName').value = curName;
+  libMsg('');
+  refreshLibrary();
+  if (focusName) setTimeout(() => $('libName').focus(), 0);
 }
-$('libBtn').addEventListener('click', (e) => { e.stopPropagation(); setLibMenu($('libPanel').hidden); });
-document.addEventListener('click', (e) => { if (!e.target.closest('#libMenu')) $('libPanel').hidden = true; });
+function closeLibrary() { $('libDlg').close(); closeRowMenu(); }
+$('libBtn').addEventListener('click', () => openLibrary());
+$('libClose').addEventListener('click', closeLibrary);
+$('libDlg').addEventListener('click', (e) => {
+  if (e.target === $('libDlg')) return closeLibrary();
+  if (!e.target.closest('.rowMenu, .more')) closeRowMenu();
+});
 
 async function refreshLibrary() {
-  const box = $('libList');
   try {
-    const items = await libApi('GET', '/api/scripts');
-    box.replaceChildren();
-    if (!items.length) {
-      const d = document.createElement('div');
-      d.className = 'libEmpty';
-      d.textContent = 'No saved scripts yet. Name the current script above and press Save.';
-      box.append(d);
-      return;
+    libData = await libApi('GET', '/api/library');
+    if (libFolder && !libData.folders.includes(libFolder)) {
+      // the folder was deleted or renamed elsewhere: go up to the nearest one that exists
+      while (libFolder && !libData.folders.includes(libFolder)) libFolder = parentOf(libFolder);
     }
-    for (const it of items) {
-      const row = document.createElement('div');
-      row.className = 'libItem' + (it.id === curId ? ' cur' : '');
-      const info = document.createElement('div');
-      info.className = 'info';
-      const nm = document.createElement('div');
-      nm.className = 'nm';
-      nm.textContent = it.name;
-      const meta = document.createElement('div');
-      meta.className = 'meta';
-      meta.textContent = `${it.words} words · ${new Date(it.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`;
-      info.append(nm, meta);
-      // Clicking the name (or pressing Enter on it) opens the script, like the Open button.
-      info.tabIndex = 0;
-      info.setAttribute('role', 'button');
-      info.title = `Open “${it.name}”`;
-      info.addEventListener('click', () => openScript(it.id));
-      info.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openScript(it.id); } });
-      const open = document.createElement('button');
-      open.textContent = 'Open';
-      open.addEventListener('click', () => openScript(it.id));
-      const del = document.createElement('button');
-      del.className = 'del';
-      del.textContent = 'Delete';
-      del.addEventListener('click', () => deleteScript(it));
-      row.append(info, open, del);
-      box.append(row);
-    }
+    renderLibrary();
   } catch (e) {
-    box.replaceChildren();
+    $('libList').replaceChildren();
     libMsg(e.message, true);
   }
 }
 
-async function openScript(id) {
-  if (isDirty() && !(await confirmDialog({
-    title: id === curId ? 'Revert to the saved version?' : 'Open this script?',
-    message: id === curId
-      ? 'You have unsaved changes to this script. Reopening it will discard them.'
-      : 'You have unsaved changes to the current script. Opening another script will discard them.',
-    okText: id === curId ? 'Discard changes' : 'Discard changes and open',
-    danger: true,
-  }))) return;
-  try {
-    const r = await libApi('GET', `/api/scripts/${id}`);
-    scriptEl.value = r.text;
-    curId = r.id;
-    curName = r.name;
-    savedHash = hashText(r.text);
-    manual();
-    cancelCountdown();
-    onScriptChanged();
-    sendPlayback({ playing: false, pos: 0, ease: 0 });
-    $('libPanel').hidden = true;
-  } catch (e) {
-    libMsg(e.message, true);
+function goFolder(path) {
+  libFolder = path;
+  try { localStorage.setItem('tp.libFolder', path); } catch { /* ignore */ }
+  closeRowMenu();
+  libMsg('');
+  renderLibrary();
+}
+
+function renderLibrary() {
+  // breadcrumb
+  const crumbs = $('libCrumbs');
+  crumbs.replaceChildren();
+  const parts = libFolder ? libFolder.split('/') : [];
+  const mk = (label, path, here) => {
+    const el = document.createElement(here ? 'span' : 'button');
+    el.textContent = label;
+    if (here) el.className = 'here';
+    else el.addEventListener('click', () => goFolder(path));
+    return el;
+  };
+  crumbs.append(mk('All scripts', '', parts.length === 0));
+  parts.forEach((part, i) => {
+    const sep = document.createElement('span');
+    sep.className = 'sep';
+    sep.textContent = '›';
+    crumbs.append(sep, mk(part, parts.slice(0, i + 1).join('/'), i === parts.length - 1));
+  });
+
+  // rows: folders first, then scripts
+  const box = $('libList');
+  box.replaceChildren();
+  const subfolders = libData.folders.filter((f) => parentOf(f) === libFolder).sort((a, b) => a.localeCompare(b));
+  const scripts = libData.scripts.filter((s) => (s.folder || '') === libFolder).sort((a, b) => b.updated - a.updated);
+  const countIn = (f) => libData.scripts.filter((s) => (s.folder || '') === f || (s.folder || '').startsWith(f + '/')).length;
+
+  const row = (cls, icon, name, meta, onOpen, menuItems, title) => {
+    const r = document.createElement('div');
+    r.className = 'libItem ' + cls;
+    r.tabIndex = 0;
+    r.setAttribute('role', 'button');
+    r.title = title;
+    r.innerHTML = icon;
+    const info = document.createElement('div');
+    info.className = 'info';
+    const nm = document.createElement('div');
+    nm.className = 'nm';
+    nm.textContent = name;
+    const mt = document.createElement('div');
+    mt.className = 'meta';
+    mt.textContent = meta;
+    info.append(nm, mt);
+    const more = document.createElement('button');
+    more.className = 'more';
+    more.textContent = '⋯';
+    more.title = 'Rename, move or delete';
+    more.setAttribute('aria-label', `Options for ${name}`);
+    more.addEventListener('click', (e) => { e.stopPropagation(); showRowMenu(more, menuItems); });
+    r.append(info, more);
+    r.addEventListener('click', onOpen);
+    r.addEventListener('keydown', (e) => { if (e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen(); } });
+    box.append(r);
+    return r;
+  };
+
+  for (const f of subfolders) {
+    const n = countIn(f);
+    row('folder', ICON.folder, baseOf(f), `${n} script${n === 1 ? '' : 's'}`, () => goFolder(f), [
+      ['Rename', () => renameFolder(f)],
+      ['Move to…', () => moveFolder(f)],
+      ['Delete', () => deleteFolder(f), true],
+    ], `Open the folder “${baseOf(f)}”`);
   }
+  for (const it of scripts) {
+    row('script' + (it.id === curId ? ' cur' : ''), ICON.file, it.name, `${it.words} words · ${new Date(it.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`, () => openScript(it.id), [
+      ['Rename', () => renameScript(it)],
+      ['Move to…', () => moveScript(it)],
+      ['Delete', () => deleteScript(it), true],
+    ], `Open “${it.name}”`);
+  }
+  if (!subfolders.length && !scripts.length) {
+    const d = document.createElement('div');
+    d.className = 'libEmpty';
+    d.textContent = libFolder ? 'This folder is empty. Press New script, or name the current script below and press Save to put it here.' : 'No saved scripts yet. Name the current script below and press Save, or press New folder to start organising.';
+    box.append(d);
+  }
+}
+
+// small "⋯" menu for a row
+let rowMenuEl = null;
+function closeRowMenu() { rowMenuEl?.remove(); rowMenuEl = null; }
+function showRowMenu(anchor, items) {
+  const again = rowMenuEl && rowMenuEl.dataset.for === anchor.getAttribute('aria-label');
+  closeRowMenu();
+  if (again) return;
+  const m = document.createElement('div');
+  m.className = 'rowMenu';
+  m.dataset.for = anchor.getAttribute('aria-label');
+  for (const [label, fn, danger] of items) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    if (danger) b.className = 'del';
+    b.addEventListener('click', (e) => { e.stopPropagation(); closeRowMenu(); fn(); });
+    m.append(b);
+  }
+  const dlgBox = $('libDlg').getBoundingClientRect();
+  const a = anchor.getBoundingClientRect();
+  $('libDlg').append(m);
+  m.style.top = `${a.bottom - dlgBox.top + 2}px`;
+  m.style.left = `${Math.max(8, a.right - dlgBox.left - m.offsetWidth)}px`;
+  rowMenuEl = m;
+}
+
+// ---- saving -------------------------------------------------------------------------
+async function persistScript(name, asNew) {
+  const body = { name, text: scriptEl.value };
+  if (!curId || asNew) body.folder = libFolder; // a script saved for the first time lands in the folder you are looking at
+  const r = curId && !asNew ? await libApi('PUT', `/api/scripts/${curId}`, body) : await libApi('POST', '/api/scripts', body);
+  curId = r.id;
+  curName = r.name;
+  savedHash = hashText(r.text);
+  updateScriptName();
+  scheduleSave();
+  return r;
 }
 
 async function saveScript(asNew) {
   const name = $('libName').value.trim() || curName;
   if (!name) { libMsg('Give the script a name first.', true); $('libName').focus(); return; }
   try {
-    const body = { name, text: scriptEl.value };
-    const r = curId && !asNew ? await libApi('PUT', `/api/scripts/${curId}`, body) : await libApi('POST', '/api/scripts', body);
-    curId = r.id;
-    curName = r.name;
-    savedHash = hashText(r.text);
-    updateScriptName();
-    scheduleSave();
+    const r = await persistScript(name, asNew);
     libMsg(`Saved “${r.name}”.`);
-    refreshLibrary();
+    if ($('libDlg').open) refreshLibrary();
   } catch (e) {
     libMsg(e.message, true);
   }
+}
+
+/**
+ * Before leaving the current script (to open another, or start a blank one): if it has unsaved changes,
+ * offer to save them. Resolves true to go ahead, false to stay.
+ */
+async function resolveUnsaved(okText) {
+  if (!isDirty()) return true;
+  let note = '';
+  for (;;) {
+    const named = !!curId;
+    const r = await askDialog({
+      title: named ? `Save “${curName}” first?` : 'Save this script first?',
+      message: note || (named ? 'You have changes that are not saved.' : 'This script has no name yet. Name it to save it, or choose Don’t save.'),
+      input: named ? null : { placeholder: 'Script name', value: '' },
+      okText,
+      midText: 'Don’t save',
+    });
+    if (r.button === 'cancel') return false;
+    if (r.button === 'mid') return true;
+    const name = named ? curName : cleanName(r.value);
+    if (!name) { note = 'Enter a name for the script, or choose Don’t save.'; continue; }
+    try {
+      await persistScript(name, false);
+      return true;
+    } catch (e) {
+      note = e.message;
+    }
+  }
+}
+
+// ---- opening, new, rename, move, delete ----------------------------------------------------
+function loadIntoEditor(r) {
+  scriptEl.value = r ? r.text : '';
+  curId = r ? r.id : null;
+  curName = r ? r.name : '';
+  savedHash = r ? hashText(r.text) : null;
+  manual();
+  cancelCountdown();
+  onScriptChanged();
+  sendPlayback({ playing: false, pos: 0, ease: 0 });
+  scheduleSave();
+}
+
+async function openScript(id) {
+  if (id === curId) {
+    if (isDirty() && !(await confirmDialog({
+      title: 'Revert to the saved version?',
+      message: 'You have unsaved changes to this script. Reopening it will discard them.',
+      okText: 'Discard changes',
+      danger: true,
+    }))) return;
+  } else if (!(await resolveUnsaved('Save and open'))) return;
+  try {
+    loadIntoEditor(await libApi('GET', `/api/scripts/${id}`));
+    closeLibrary();
+  } catch (e) {
+    libMsg(e.message, true);
+  }
+}
+
+async function newScript() {
+  if (!(await resolveUnsaved('Save and start new'))) return;
+  loadIntoEditor(null);
+  closeLibrary();
+  scriptEl.focus();
+}
+$('newScriptBtn').addEventListener('click', newScript);
+$('libNew').addEventListener('click', newScript);
+
+async function renameScript(it) {
+  const r = await askDialog({ title: 'Rename script', input: { value: it.name }, okText: 'Rename' });
+  if (r.button !== 'ok') return;
+  const name = cleanName(r.value);
+  if (!name) return libMsg('Enter a name (up to 100 characters).', true);
+  try {
+    await libApi('PATCH', `/api/scripts/${it.id}`, { name });
+    if (it.id === curId) { curName = name; updateScriptName(); scheduleSave(); }
+    libMsg(`Renamed to “${name}”.`);
+    refreshLibrary();
+  } catch (e) { libMsg(e.message, true); }
+}
+
+const folderChoices = (exclude) => [
+  { value: '', label: 'All scripts (top level)' },
+  ...libData.folders.filter((f) => !exclude || !(f === exclude || f.startsWith(exclude + '/'))).map((f) => ({ value: f, label: f.split('/').join(' › ') })),
+];
+
+async function moveScript(it) {
+  const r = await askDialog({ title: `Move “${it.name}”`, select: { options: folderChoices(), value: it.folder || '' }, okText: 'Move' });
+  if (r.button !== 'ok' || r.value === (it.folder || '')) return;
+  try {
+    await libApi('PATCH', `/api/scripts/${it.id}`, { folder: r.value });
+    libMsg(`Moved “${it.name}”.`);
+    refreshLibrary();
+  } catch (e) { libMsg(e.message, true); }
 }
 
 async function deleteScript(it) {
@@ -901,19 +1080,61 @@ async function deleteScript(it) {
     if (it.id === curId) { curId = null; curName = ''; savedHash = null; updateScriptName(); scheduleSave(); }
     libMsg(`Deleted “${it.name}”.`);
     refreshLibrary();
-  } catch (e) {
-    libMsg(e.message, true);
-  }
+  } catch (e) { libMsg(e.message, true); }
+}
+
+async function newFolder() {
+  const r = await askDialog({ title: libFolder ? `New folder in “${baseOf(libFolder)}”` : 'New folder', input: { placeholder: 'Folder name' }, okText: 'Create' });
+  if (r.button !== 'ok') return;
+  const name = (r.value || '').trim();
+  if (!name || name.includes('/')) return libMsg('Enter a folder name without slashes.', true);
+  try {
+    await libApi('POST', '/api/folders', { path: joinPath(libFolder, name) });
+    libMsg(`Created “${name}”.`);
+    refreshLibrary();
+  } catch (e) { libMsg(e.message, true); }
+}
+$('libNewFolder').addEventListener('click', newFolder);
+
+async function renameFolder(f) {
+  const r = await askDialog({ title: 'Rename folder', input: { value: baseOf(f) }, okText: 'Rename' });
+  if (r.button !== 'ok') return;
+  const name = (r.value || '').trim();
+  if (!name || name.includes('/')) return libMsg('Enter a folder name without slashes.', true);
+  await applyFolderMove(f, joinPath(parentOf(f), name));
+}
+async function moveFolder(f) {
+  const r = await askDialog({ title: `Move the folder “${baseOf(f)}”`, select: { options: folderChoices(f), value: parentOf(f) }, okText: 'Move' });
+  if (r.button !== 'ok' || r.value === parentOf(f)) return;
+  await applyFolderMove(f, joinPath(r.value, baseOf(f)));
+}
+async function applyFolderMove(from, to) {
+  if (from === to) return;
+  try {
+    await libApi('PUT', '/api/folders', { from, to });
+    if (libFolder === from || libFolder.startsWith(from + '/')) libFolder = to + libFolder.slice(from.length);
+    libMsg('Done.');
+    refreshLibrary();
+  } catch (e) { libMsg(e.message, true); }
+}
+async function deleteFolder(f) {
+  if (!(await confirmDialog({ title: `Delete the folder “${baseOf(f)}”?`, message: 'Only an empty folder can be deleted. Your scripts are never deleted by this.', okText: 'Delete folder', danger: true }))) return;
+  try {
+    await libApi('DELETE', `/api/folders?path=${encodeURIComponent(f)}`);
+    libMsg(`Deleted “${baseOf(f)}”.`);
+    refreshLibrary();
+  } catch (e) { libMsg(e.message, true); }
 }
 
 $('libSave').addEventListener('click', () => saveScript(false));
 $('libSaveNew').addEventListener('click', () => saveScript(true));
-$('libName').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveScript(false); if (e.key === 'Escape') $('libPanel').hidden = true; });
-// Cmd/Ctrl+S: save, or open the panel to name it
+$('libName').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveScript(false); });
+// Cmd/Ctrl+S: save the current script, or open the popup to name it
 window.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.code === 'KeyS') {
     e.preventDefault();
-    if (curId) { $('libName').value = $('libName').value || curName; saveScript(false); } else setLibMenu(true);
+    if (curId) saveScript(false).then(() => $('libName') && ($('libName').value = curName));
+    else openLibrary({ focusName: true });
   }
 });
 updateScriptName();
@@ -940,6 +1161,54 @@ function confirmDialog({ title, message, okText = 'OK', cancelText = 'Cancel', d
     d.addEventListener('click', onBackdrop);
     d.showModal();
     (danger ? $('dlgCancel') : $('dlgOk')).focus();
+  });
+}
+
+/**
+ * A general in-app question: optional text input, optional list to pick from, and up to three buttons.
+ * Resolves { button: 'ok' | 'mid' | 'cancel', value } where value is the text or the chosen option.
+ */
+function askDialog({ title, message = '', input = null, select = null, okText = 'OK', midText = '', cancelText = 'Cancel' }) {
+  return new Promise((resolve) => {
+    const d = $('dlg');
+    $('dlgTitle').textContent = title;
+    $('dlgMsg').textContent = message;
+    $('dlgMsg').hidden = !message;
+    $('dlgOk').textContent = okText;
+    $('dlgOk').classList.remove('danger');
+    $('dlgCancel').hidden = false;
+    $('dlgCancel').textContent = cancelText;
+    $('dlgMid').hidden = !midText;
+    $('dlgMid').textContent = midText;
+    const inp = $('dlgInput');
+    inp.hidden = !input;
+    if (input) { inp.value = input.value || ''; inp.placeholder = input.placeholder || ''; }
+    const sel = $('dlgSelect');
+    sel.hidden = !select;
+    if (select) {
+      sel.replaceChildren(...select.options.map((o) => { const el = document.createElement('option'); el.value = o.value; el.textContent = o.label; return el; }));
+      sel.value = select.value ?? '';
+    }
+    d.returnValue = '';
+    const onKey = (e) => { if (e.key === 'Enter' && e.target === inp) { e.preventDefault(); $('dlgOk').click(); } };
+    const onClose = () => {
+      d.removeEventListener('close', onClose);
+      d.removeEventListener('click', onBackdrop);
+      inp.removeEventListener('keydown', onKey);
+      const button = d.returnValue === 'ok' || d.returnValue === 'mid' ? d.returnValue : 'cancel';
+      $('dlgMid').hidden = true;
+      $('dlgMsg').hidden = false;
+      inp.hidden = true;
+      sel.hidden = true;
+      resolve({ button, value: input ? inp.value : select ? sel.value : undefined });
+    };
+    const onBackdrop = (e) => { if (e.target === d) d.close('cancel'); };
+    d.addEventListener('close', onClose);
+    d.addEventListener('click', onBackdrop);
+    inp.addEventListener('keydown', onKey);
+    d.showModal();
+    (input ? inp : select ? sel : $('dlgOk')).focus();
+    if (input) inp.select();
   });
 }
 
