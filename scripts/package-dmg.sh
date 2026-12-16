@@ -34,7 +34,7 @@ codesign --verify --deep --strict "$APP"
 
 swift scripts/make-dmg-background.swift "$SRC/.background/background.png"
 ln -s /Applications "$SRC/Applications"
-cp scripts/dmg-help.html "$SRC/Click here if macOS blocks the app.html"
+cp scripts/dmg-help.html "$SRC/macOS blocked it.html"
 
 mkdir -p dist
 RW="$WORK/rw.dmg"
@@ -60,7 +60,7 @@ tell application "Finder"
     set background picture of opts to file ".background:background.png"
     set position of item "ScreenCue Prompter.app" of container window to {190, 185}
     set position of item "Applications" of container window to {570, 185}
-    set position of item "Click here if macOS blocks the app.html" of container window to {190, 385}
+    set position of item "macOS blocked it.html" of container window to {190, 360}
     update without registering applications
     delay 1
     close

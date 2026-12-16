@@ -92,7 +92,7 @@ The controller also checks quietly when it opens (at most once every 6 hours) an
 
 The app is not signed with a paid Apple Developer ID, so on first launch macOS says it cannot verify it. On macOS 15 and newer, right-click then Open no longer gets past this. Use either:
 
-1. **System Settings:** try to open the app once, click Done, then open System Settings, Privacy & Security, scroll to **Security** and click **Open Anyway** (enter your password). The DMG has a page, "Click here if macOS blocks the app", with a button that opens Privacy & Security.
+1. **System Settings:** try to open the app once, click Done, then open System Settings, Privacy & Security, scroll to **Security** and click **Open Anyway** (enter your password). The DMG has a page, "macOS blocked it", with a button that opens Privacy & Security.
 2. **Terminal (no warning at all):** files downloaded by `curl` are not marked as downloaded from the internet, so macOS has nothing to block. Paste this and press Return; it installs the newest version into Applications and opens it:
 
 ```bash
