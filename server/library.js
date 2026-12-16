@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const MAX_TEXT = 500_000;
@@ -363,5 +364,27 @@ export class ScriptLibrary {
     if (!file || !fs.existsSync(file)) return false;
     fs.unlinkSync(file);
     return true;
+  }
+}
+
+/**
+ * The first time the app runs on a computer, put the starter script ("Welcome", server/welcome.txt) in an empty
+ * library. It is an ordinary script: it can be edited or deleted, and it is never added again (a marker file in the
+ * data folder remembers that this was done). A library that already has scripts or folders is left alone.
+ */
+export function seedWelcome(dataDir = defaultDataDir(), file = path.join(path.dirname(fileURLToPath(import.meta.url)), 'welcome.txt')) {
+  const marker = path.join(dataDir, 'welcome-added');
+  try {
+    if (fs.existsSync(marker)) return null;
+    const lib = new ScriptLibrary(dataDir);
+    let made = null;
+    if (!lib.list().length && !lib.folders().length) {
+      const text = fs.readFileSync(file, 'utf8').trimEnd();
+      if (text) made = lib.create({ name: 'Welcome', text });
+    }
+    fs.writeFileSync(marker, new Date().toISOString() + '\n');
+    return made;
+  } catch {
+    return null; // never stop the server over the starter script
   }
 }

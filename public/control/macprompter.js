@@ -1,5 +1,5 @@
-// The Mac prompter: the script in a small always-on-top window you park right under the Mac's camera, for recording
-// talking-head videos on the MacBook itself. It follows the same playback as the iPad (and voice tracking, which
+// Solo Mode: the script in a small always-on-top window right under the computer's camera, for recording
+// videos on the computer itself. It follows the same playback as the iPad (and voice tracking, which
 // drives it), and never changes what the iPad shows.
 //
 // MacView is what is drawn in the window. It is used in two places:

@@ -1,4 +1,4 @@
-// The page inside the Mac prompter's native window (native/MacPrompter.swift): the script in a small borderless window
+// The page inside the Solo Mode's native window (native/MacPrompter.swift): the script in a small borderless window
 // under the Mac's camera. It joins the controller's room, follows its playback, and sends its buttons and keys back
 // to the controller, which stays in charge (voice tracking runs there).
 import { Connection } from '/lib/connection.js';

@@ -178,7 +178,7 @@ test('dim strength: 0 to 0.9, no on/off flag any more', () => {
   assert.equal(sanitizeSettings({ dimOpacity: 'x' }).dimOpacity, DEFAULT_SETTINGS.dimOpacity);
 });
 
-test('Mac prompter window: joins as its own role, follows the room, and asks the controller to act', () => {
+test('Solo Mode window: joins as its own role, follows the room, and asks the controller to act', () => {
   const rm = new RoomManager();
   const ctl = client(), mac = client(), d = client();
   rm.handle(ctl, { type: 'join', role: 'controller', room: 'ABCDE' });

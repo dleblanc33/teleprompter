@@ -1,4 +1,4 @@
-// Starts and stops the Mac prompter's native window ("ScreenCue Mac Prompter.app", built by scripts/build-helper.sh
+// Starts and stops the Solo Mode's native window ("ScreenCue Mac Prompter.app", built by scripts/build-helper.sh
 // from native/MacPrompter.swift). The window is borderless, sits top and center under the camera and stays on top of
 // every app; it shows /macprompter?room=CODE from this server.
 import fs from 'node:fs';

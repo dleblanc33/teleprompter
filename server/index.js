@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { execFile, execFileSync } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import { RoomManager, normalizeRoom } from './rooms.js';
-import { ScriptLibrary, cleanName, cleanFolder, defaultDataDir, migrateLegacyData, MAX_TEXT } from './library.js';
+import { ScriptLibrary, cleanName, cleanFolder, defaultDataDir, migrateLegacyData, seedWelcome, MAX_TEXT } from './library.js';
 import { parseDocId, fetchDocScript, DocError } from './gdocs.js';
 import { MacHelper } from './machelper.js';
 import { checkUpdates, checkRelease, applyRelease, installContext, isCheckout, applyUpdate, isLoopback, isLocalControlRequest } from './update.js';
@@ -312,7 +312,7 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
       return;
     }
     if (u.pathname === '/api/mac-helper') {
-      // The Mac prompter's native window (top and center, always on top). GET says whether this copy has it;
+      // Solo Mode's native window (top and center, always on top). GET says whether this copy has it;
       // POST {action:'open'|'close', room} opens it on that room's script, or closes it.
       const json = (code, obj) => send(code, JSON.stringify(obj), TYPES['.json']);
       if (!isLocalControlRequest(req, ['GET', 'POST'])) return json(403, { error: 'Only the controller on this computer can do that.' });
@@ -327,12 +327,12 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
             return json(200, { ok: true });
           }
           if (b.action !== 'open') return json(400, { error: 'Unknown action.' });
-          if (!available) return json(501, { error: 'The Mac prompter window is not part of this copy of the app.' });
+          if (!available) return json(501, { error: 'The Solo Mode window is not part of this copy of the app.' });
           if (room.length < 4) return json(400, { error: 'Missing room code.' });
           rooms.quitMacs(); // only ever one window
           const port = publicUrls().http ?? req.socket.localPort;
           const ok = macHelper.open(`http://127.0.0.1:${port}/macprompter?room=${room}`);
-          return json(ok ? 200 : 500, ok ? { ok: true } : { error: 'Could not open the Mac prompter window.' });
+          return json(ok ? 200 : 500, ok ? { ok: true } : { error: 'Could not open the Solo Mode window.' });
         })
         .catch((e) => json(e.status || 400, { error: e.message }));
       return;
@@ -497,11 +497,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const httpsPort = Number(process.env.HTTPS_PORT) || 3443;
   const host = process.env.HOST || '0.0.0.0';
   migrateLegacyData();
+  seedWelcome(); // first run on this computer: a starter script to try everything with
   let s;
   try {
     const macHelper = new MacHelper(ROOT);
     s = await startServers({ port, httpsPort, host, macHelper });
-    // Stopping the server (Ctrl+C, quitting the Dock app, closing the terminal) closes the Mac prompter window with it.
+    // Stopping the server (Ctrl+C, quitting the Dock app, closing the terminal) closes the Solo Mode window with it.
     // A restart for an update (exit code 75) leaves the window open: it joins the new server by itself.
     for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => { macHelper.close(); process.exit(0); });
   } catch (err) {

@@ -30,7 +30,7 @@ touch "$OUT"
 codesign -s - --force --deep "$OUT" >/dev/null 2>&1 || true
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$OUT" >/dev/null 2>&1 || true
 echo "Built $OUT"
-# The Mac prompter's native window lives next to the server (the packaging scripts build their own copy).
+# Solo Mode's native window lives next to the server (the packaging scripts build their own copy).
 if [ $# -eq 0 ]; then
-  bash scripts/build-helper.sh || echo "The Mac prompter window was not built; the controller will use Chrome's floating window instead."
+  bash scripts/build-helper.sh || echo "The Solo Mode window was not built; the controller will use Chrome's floating window instead."
 fi

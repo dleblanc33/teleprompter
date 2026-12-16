@@ -24,7 +24,7 @@ bash scripts/fetch-node.sh "$PAYLOAD/runtime/node"
 cp -R server shared public package.json package-lock.json "$PAYLOAD/"
 cp scripts/app-start.sh scripts/app-stop.sh "$PAYLOAD/scripts/"
 bash scripts/build-helper.sh "$PAYLOAD/helper" >/dev/null
-[ -x "$PAYLOAD/helper/ScreenCue Mac Prompter.app/Contents/MacOS/ScreenCue Mac Prompter" ] || { echo "The Mac prompter window was not built (is Swift installed?)"; exit 1; }
+[ -x "$PAYLOAD/helper/ScreenCue Mac Prompter.app/Contents/MacOS/ScreenCue Mac Prompter" ] || { echo "The Solo Mode window was not built (is Swift installed?)"; exit 1; }
 (cd "$PAYLOAD" && npm ci --omit=dev --silent)
 COMMIT=$(git describe --always --dirty 2>/dev/null || echo "")
 printf '{"commit":"%s","built":"%s"}\n' "$COMMIT" "$(date +%Y-%m-%d)" > "$PAYLOAD/build.json"

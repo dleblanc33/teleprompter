@@ -338,3 +338,34 @@ test('HTTP: export downloads a file, import merges it, search and history work, 
   assert.equal((await call('GET', `/api/scripts/${made.id}/history/9`)).status, 404);
   assert.equal((await call('GET', `/api/scripts/${made.id}/nonsense`)).status, 404);
 });
+
+test('seedWelcome: adds the starter script once, to an empty library only', async () => {
+  const { seedWelcome } = await import('../server/library.js');
+  const { parseScript } = await import('../shared/script.js');
+  // a fresh computer gets it
+  const fresh = tmp();
+  const made = seedWelcome(fresh);
+  assert.equal(made.name, 'Welcome');
+  const lib = new ScriptLibrary(fresh);
+  assert.deepEqual(lib.list().map((x) => x.name), ['Welcome']);
+  const p = parseScript(lib.get(made.id).text);
+  assert.ok(p.words.length > 300, 'a real script');
+  assert.ok(p.words.some((w) => w.color === '#ffd84d') && p.words.some((w) => w.color === '#ff8800'), 'shows colors');
+  assert.ok(p.words.some((w) => !w.spoken), 'has a bracketed direction');
+  // deleted: it does not come back
+  lib.remove(made.id);
+  assert.equal(seedWelcome(fresh), null);
+  assert.deepEqual(lib.list(), []);
+  // a library that already has scripts (or only folders) is left alone, now and later
+  for (const setup of [(l) => l.create({ name: 'Mine', text: 'hello' }), (l) => l.createFolder('Sermons')]) {
+    const dir = tmp();
+    const mine = new ScriptLibrary(dir);
+    setup(mine);
+    assert.equal(seedWelcome(dir), null);
+    for (const s of mine.list()) mine.remove(s.id);
+    assert.equal(seedWelcome(dir), null);
+    assert.ok(!mine.list().some((x) => x.name === 'Welcome'));
+  }
+  // a missing starter file never breaks start-up
+  assert.equal(seedWelcome(tmp(), '/nonexistent/welcome.txt'), null);
+});
