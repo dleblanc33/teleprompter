@@ -101,8 +101,9 @@
         <span id="voiceStatus" class="pill" title="Voice tracking state (toggle with V)">off</span>
       </div>
       <div class="meterRow">
-        <span class="muted small" title="Chrome's speech recognizer always uses the system default input. If this is the wrong microphone, change it in macOS Sound settings.">Mic ⓘ</span>
+        <span class="muted small" title="The microphone voice tracking listens to. Chrome's speech recognizer uses the microphone Chrome has selected, which is the Mac's default input unless you changed it in chrome://settings/content/microphone. To use a different one (an audio interface, say), change it there or in System Settings, Sound, Input.">Mic ⓘ</span>
         <span id="micLabel" class="muted small ellipsis">–</span>
+        <button id="micChange" class="tiny" title="Open Chrome's microphone setting, where you choose which microphone Chrome (and voice tracking) uses">Change…</button>
         <div id="meter"><div id="meterFill"></div></div>
       </div>
       <div class="leadRow">

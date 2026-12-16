@@ -433,9 +433,51 @@ const voice = new VoiceFollower({
   },
   onStatus: (s) => renderVoice(s),
   onLevel: (l) => { $('meterFill').style.width = Math.round(l * 100) + '%'; },
-  onMic: (label) => { $('micLabel').textContent = label; },
+  onMic: (label) => setMicLabel(label),
 });
 voice.setScript(parsed.tokens.map((t) => t.norm));
+
+// ---- which microphone Chrome will use (the system default input) ------------------------------
+function setMicMessage(text) {
+  const el = $('micLabel');
+  el.textContent = text;
+  el.classList.add('muted');
+  el.title = text;
+}
+function setMicLabel(label, note = '') {
+  const el = $('micLabel');
+  const name = String(label || '').replace(/^Default\s*-\s*/i, '').trim();
+  el.textContent = name || '–';
+  el.classList.toggle('muted', !name || !!note);
+  el.title = name ? `${label}${note ? ' (' + note + ')' : ''}. Chrome's speech recognizer uses its selected microphone: change it in Chrome's microphone setting or the Mac's Sound input.` : '';
+}
+// With microphone permission already granted, the device names are available without opening the mic.
+async function refreshMicName() {
+  try {
+    const perm = await navigator.permissions.query({ name: 'microphone' });
+    if (perm.state === 'denied') return setMicMessage('Blocked in Chrome. Allow the microphone for this page.');
+    if (perm.state !== 'granted') return setMicMessage('Shown once voice tracking is first turned on');
+    const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+    const def = inputs.find((d) => d.deviceId === 'default') || inputs[0];
+    if (def) setMicLabel(def.label);
+    else setMicMessage('No microphone found');
+  } catch {
+    /* the Permissions API is not available: the name appears when voice tracking starts */
+  }
+}
+$('micChange').addEventListener('click', async () => {
+  // Chrome will not follow a link to a chrome:// page, so ask the server (this Mac) to open it.
+  const msg = $('voiceMsg');
+  try {
+    await postJson('/api/open-mic-settings');
+    msg.textContent = 'Opened Chrome\u2019s microphone setting in a new tab. Choose your microphone there, then come back.';
+  } catch {
+    try { await navigator.clipboard.writeText('chrome://settings/content/microphone'); } catch { /* ignore */ }
+    msg.textContent = 'Paste chrome://settings/content/microphone into a new Chrome tab (it is copied) and choose your microphone there.';
+  }
+});
+navigator.mediaDevices?.addEventListener?.('devicechange', refreshMicName); // plugging in or switching an interface updates it
+refreshMicName();
 
 function setVoice(on, message = '') {
   if (on && !VoiceFollower.supported) {
@@ -465,7 +507,7 @@ function setVoice(on, message = '') {
     $('confNum').textContent = '0%';
     $('heard').textContent = '–';
     $('where').textContent = '–';
-    $('micLabel').textContent = '–';
+    refreshMicName(); // keep showing which mic is selected, even with voice tracking off
     $('voiceStats').textContent = '';
   }
 }
