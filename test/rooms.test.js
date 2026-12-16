@@ -170,10 +170,10 @@ test('touchSpeed is clamped and defaults to 1 (the text follows the finger)', ()
   assert.equal(sanitizeSettings({ touchSpeed: 'x' }).touchSpeed, DEFAULT_SETTINGS.touchSpeed);
 });
 
-test('focus dim settings: off by default, opacity clamped, flag kept', () => {
-  assert.equal(DEFAULT_SETTINGS.focusDim, false);
-  assert.equal(sanitizeSettings({ focusDim: 1 }).focusDim, true);
+test('dim strength: 0 to 0.9, no on/off flag any more', () => {
+  assert.equal(DEFAULT_SETTINGS.dimOpacity, 0.4);
+  assert.equal('focusDim' in DEFAULT_SETTINGS, false);
   assert.equal(sanitizeSettings({ dimOpacity: 5 }).dimOpacity, 0.9);
-  assert.equal(sanitizeSettings({ dimOpacity: -1 }).dimOpacity, 0.1);
+  assert.equal(sanitizeSettings({ dimOpacity: -1 }).dimOpacity, 0);
   assert.equal(sanitizeSettings({ dimOpacity: 'x' }).dimOpacity, DEFAULT_SETTINGS.dimOpacity);
 });

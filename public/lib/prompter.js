@@ -154,7 +154,7 @@ export class Prompter {
     const ramp = lineH * 2.2;
     const a = s.dimOpacity;
     const px = (v) => Math.max(0, Math.round(v * 10) / 10) + 'px';
-    this.dim.style.display = s.focusDim ? 'block' : 'none';
+    this.dim.style.display = a > 0 ? 'block' : 'none';
     this.dim.style.background = `linear-gradient(to bottom, rgba(0,0,0,${a}) 0, rgba(0,0,0,${a}) ${px(readY - band - ramp)}, rgba(0,0,0,0) ${px(readY - band)}, rgba(0,0,0,0) ${px(readY + band)}, rgba(0,0,0,${a}) ${px(readY + band + ramp)}, rgba(0,0,0,${a}) 100%)`;
     this._lastY = NaN;
   }
