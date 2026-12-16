@@ -43,8 +43,12 @@
       <label class="btn">Import .txt<input id="file" type="file" accept=".txt,text/plain" hidden></label>
       <button id="clear">Clear</button>
     </div>
-    <div class="swatches" id="swatches" title="Color part of the script, e.g. one color per speaker"></div>
-    <textarea id="script" spellcheck="true" placeholder="Paste or type your script here. Blank lines separate paragraphs. [Bracketed text] is shown dimmed and ignored by voice tracking. Use the color buttons above (or {yellow} text {/}) to color parts of the script."></textarea>
+    <div class="swatchBar">
+      <div class="swatches" id="swatches" title="Color part of the script, e.g. one color per speaker"></div>
+      <label class="codeSwitch" id="codeSwitch" title="Show the color codes, like {yellow} ... {/}, instead of coloring the words. The text underneath is the same either way."><input type="checkbox" id="codeView"> Show codes</label>
+    </div>
+    <textarea id="script" spellcheck="true" placeholder="Paste or type your script here. Blank lines separate paragraphs. [Bracketed text] is shown dimmed and ignored by voice tracking. Use the color buttons above (or {yellow} text {/}) to color parts of the script." hidden></textarea>
+    <div id="scriptRich" data-placeholder="Paste or type your script here. Blank lines separate paragraphs. [Bracketed text] is shown dimmed and ignored by voice tracking. Use the color buttons above (or {yellow} text {/}) to color parts of the script."></div>
     <div id="pair" class="card">
       <h3>Connect a display</h3>
       <div id="urls" class="urls muted">Loading addresses…</div>

@@ -1,9 +1,10 @@
 import { Connection } from '/lib/connection.js';
 import { Prompter } from '/lib/prompter.js';
-import { hashText, parseScript, paragraphJump, paragraphIndexAt, tokenIndexForWord, wordForToken, COLORS, stripColorTags, lastColorTag } from '/shared/script.js';
+import { plainOffset, markupOffset, hashText, parseScript, paragraphJump, paragraphIndexAt, tokenIndexForWord, wordForToken, COLORS, stripColorTags, lastColorTag } from '/shared/script.js';
 import { posAt, clamp } from '/shared/timing.js';
 import { DEFAULT_SETTINGS, DEFAULT_WPM, sanitizeSettings } from '/shared/settings.js';
 import { VoiceFollower } from './voice.js';
+import { RichEditor } from './richeditor.js';
 import { VoiceMotion } from '/shared/voicemotion.js';
 import qrcode from '/lib/vendor/qrcode.js';
 
@@ -172,8 +173,48 @@ function save() {
 window.addEventListener('beforeunload', save);
 
 // ---- script ----------------------------------------------------------------
-const scriptEl = $('script');
+const scriptEl = $('script'); // the script as text with {color} codes: always the source of truth (hidden in the colored view)
 scriptEl.value = script;
+const richEl = $('scriptRich');
+// The colored view: the words are painted in their colors; the {color} codes are hidden. It writes every change back to scriptEl.
+const rich = new RichEditor(richEl, {
+  onInput: (markup) => { scriptEl.value = markup; scriptEl.dispatchEvent(new Event('input')); },
+});
+let codeView = !rich.supported || (() => { try { return localStorage.getItem('tp.codeView') === '1'; } catch { return false; } })();
+function applyView() {
+  scriptEl.hidden = !codeView;
+  richEl.hidden = codeView;
+  $('codeView').checked = codeView;
+  $('codeSwitch').hidden = !rich.supported;
+}
+function setEditorText(t) {
+  scriptEl.value = t;
+  if (!codeView) rich.setValue(t);
+}
+const focusEditor = () => (codeView ? scriptEl.focus() : rich.focus());
+applyView();
+if (!codeView) rich.setValue(script);
+$('codeView').addEventListener('change', () => {
+  const wantCode = $('codeView').checked;
+  if (wantCode === codeView) return;
+  try { localStorage.setItem('tp.codeView', wantCode ? '1' : '0'); } catch { /* ignore */ }
+  // The cursor is carried across by counting visible characters, so the codes never shift it.
+  if (wantCode) {
+    const sel = rich.getPlainSelection();
+    codeView = true;
+    applyView();
+    scriptEl.focus();
+    if (sel) scriptEl.setSelectionRange(markupOffset(scriptEl.value, sel.start), markupOffset(scriptEl.value, sel.end));
+  } else {
+    const a = plainOffset(scriptEl.value, scriptEl.selectionStart);
+    const b = plainOffset(scriptEl.value, scriptEl.selectionEnd);
+    codeView = false;
+    rich.setValue(scriptEl.value);
+    applyView();
+    rich.focus();
+    rich.setPlainSelection(a, b);
+  }
+});
 let scriptTimer = null;
 function onScriptChanged() {
   script = scriptEl.value;
@@ -194,7 +235,7 @@ scriptEl.addEventListener('input', () => {
 $('file').addEventListener('change', async (e) => {
   const f = e.target.files[0];
   if (!f) return;
-  scriptEl.value = await f.text();
+  setEditorText(await f.text());
   e.target.value = '';
   manual();
   onScriptChanged();
@@ -207,7 +248,7 @@ $('clear').addEventListener('click', async () => {
     okText: 'Clear',
     danger: true,
   }))) return;
-  scriptEl.value = '';
+  setEditorText('');
   manual();
   onScriptChanged();
   sendPlayback({ playing: false, pos: 0, ease: 0 });
@@ -599,7 +640,7 @@ document.addEventListener('click', (e) => { if (e.target.closest('button')) e.ta
 window.addEventListener('keydown', (e) => {
   const t = e.target;
   const typing =
-    t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' ||
+    t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable ||
     (t.tagName === 'INPUT' && !['range', 'checkbox', 'button'].includes(t.type));
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   if ((e.code === 'Enter' || e.code === 'NumpadEnter') && t.closest('button, a, summary, [role=button], dialog')) return; // Enter activates what has focus
@@ -769,26 +810,46 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(fa
 })();
 
 function applyColor(name) {
-  const ta = scriptEl;
-  let a = ta.selectionStart;
-  let b = ta.selectionEnd;
+  // In the colored view the editor's own text (with the fewest codes) is what its selection offsets refer to.
+  const text = codeView ? scriptEl.value : rich.getValue();
+  let a;
+  let b;
+  if (codeView) {
+    a = scriptEl.selectionStart;
+    b = scriptEl.selectionEnd;
+  } else {
+    const sel = rich.getSelection(); // offsets into the text with codes
+    a = sel ? sel.start : 0;
+    b = sel ? sel.end : 0;
+  }
   if (a === b) {
     // no selection: the paragraph around the cursor
-    const v = ta.value;
-    const s = v.lastIndexOf('\n\n', a - 1);
-    const e = v.indexOf('\n\n', a);
+    const s = text.lastIndexOf('\n\n', a - 1);
+    const e = text.indexOf('\n\n', a);
     a = s < 0 ? 0 : s + 2;
-    b = e < 0 ? v.length : e;
+    b = e < 0 ? text.length : e;
   }
-  const seg = ta.value.slice(a, b);
+  const seg = text.slice(a, b);
   if (!seg.trim()) return;
   const lead = seg.match(/^\s*/)[0];
   const trail = seg.match(/\s*$/)[0];
   const core = stripColorTags(seg.trim());
   // Text after the range must keep the colour it had before, so close with whatever was in effect at its end.
-  const endTag = lastColorTag(ta.value.slice(0, b)) ?? '{/}';
+  const endTag = lastColorTag(text.slice(0, b)) ?? '{/}';
   const resume = endTag === '{/}' ? '' : endTag;
   const next = lead + (name ? `{${name}}${core}${endTag}` : (resume ? `{/}${core}${resume}` : core)) + trail;
+  if (!codeView) {
+    const nextText = text.slice(0, a) + next + text.slice(b);
+    const from = plainOffset(nextText, a);
+    const to = plainOffset(nextText, a + next.length);
+    rich.setValue(nextText);
+    scriptEl.value = rich.getValue();
+    rich.focus();
+    rich.setPlainSelection(from, to); // leave the recolored words selected
+    scriptEl.dispatchEvent(new Event('input'));
+    return;
+  }
+  const ta = scriptEl;
   ta.focus();
   ta.setSelectionRange(a, b);
   // execCommand keeps the browser's undo history; fall back to setRangeText if unavailable
@@ -1151,7 +1212,7 @@ async function resolveUnsaved(okText) {
 
 // ---- opening, new, rename, move, delete ----------------------------------------------------
 function loadIntoEditor(r) {
-  scriptEl.value = r ? r.text : '';
+  setEditorText(r ? r.text : '');
   curId = r ? r.id : null;
   curName = r ? r.name : '';
   savedHash = r ? hashText(r.text) : null;
@@ -1183,7 +1244,7 @@ async function newScript() {
   if (!(await resolveUnsaved('Save and start new'))) return;
   loadIntoEditor(null);
   closeLibrary();
-  scriptEl.focus();
+  focusEditor();
 }
 $('newScriptBtn').addEventListener('click', newScript);
 $('libNew').addEventListener('click', newScript);
