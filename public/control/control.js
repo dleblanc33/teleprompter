@@ -776,7 +776,9 @@ function isDirty() {
   if (curId) return hashText(live) !== savedHash;
   return live.trim() !== '' && live !== SAMPLE; // an untitled, edited script
 }
+let renamingName = false;
 function updateScriptName() {
+  if (renamingName) return; // do not replace the box while it is being edited
   const el = $('scriptName');
   el.replaceChildren();
   el.append(curId ? curName : 'Untitled');
@@ -788,6 +790,52 @@ function updateScriptName() {
     el.append(d);
   }
 }
+
+// ---- rename the open script: double-click its name next to the New button ------------------
+$('scriptName').title = 'Double-click to rename';
+$('scriptName').addEventListener('dblclick', () => {
+  if (renamingName) return;
+  renamingName = true;
+  const el = $('scriptName');
+  const named = !!curId;
+  const input = document.createElement('input');
+  input.className = 'nameEdit';
+  input.maxLength = 100;
+  input.value = named ? curName : '';
+  input.placeholder = named ? 'Script name' : 'Name this script to save it';
+  input.setAttribute('aria-label', 'Script name');
+  el.replaceChildren(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = async (commit) => {
+    if (done) return;
+    done = true;
+    const name = cleanName(input.value);
+    renamingName = false;
+    try {
+      if (commit && name && (!named || name !== curName)) {
+        if (named) {
+          await libApi('PATCH', `/api/scripts/${curId}`, { name }); // the name only; the text is saved by Save
+          curName = name;
+          scheduleSave();
+        } else {
+          await persistScript(name, false); // an untitled script is saved under that name
+        }
+        if ($('libDlg').open) refreshLibrary();
+      }
+    } catch (e) {
+      confirmDialog({ title: 'Could not rename', message: e.message, okText: 'OK', hideCancel: true });
+    }
+    updateScriptName();
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    e.stopPropagation(); // shortcuts (space, arrows) must not run while typing a name
+  });
+  input.addEventListener('blur', () => finish(false));
+});
 
 // ---- the Scripts popup: folders, open, rename, move, delete, new ----------------------
 const cleanName = (n) => {
@@ -1018,6 +1066,11 @@ async function saveScript(asNew) {
   if (!name) { libMsg('Give the script a name first.', true); $('libName').focus(); return; }
   try {
     const r = await persistScript(name, asNew);
+    if (asNew) {
+      // the new copy is now the open script: close the popup so it is right there in the editor
+      closeLibrary();
+      return;
+    }
     libMsg(`Saved “${r.name}”.`);
     if ($('libDlg').open) refreshLibrary();
   } catch (e) {

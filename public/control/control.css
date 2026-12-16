@@ -124,6 +124,8 @@ kbd { background:#2a2e34; border:1px solid var(--line); border-bottom-width:2px;
 .rowMenu button:hover { background:#3a3f48; }
 .rowMenu button.del:hover { background:#5a2523; color:#fff; }
 #scriptName { font-weight:600; max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#scriptName { cursor:default; }
+#scriptName .nameEdit { width:220px; background:#2a2e34; color:var(--text); border:1px solid var(--accent); border-radius:6px; padding:3px 8px; font:inherit; font-weight:600; cursor:text; }
 #scriptName .dirty { color:var(--warn); }
 
 /* In-app confirmation dialog (replaces the browser's default confirm box) */
