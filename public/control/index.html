@@ -40,6 +40,8 @@
       <span id="scriptName"></span>
       <span id="wordCount" class="muted"></span>
       <button id="historyBtn" class="tiny" hidden title="Earlier saved versions of this script">History</button>
+      <a id="docChip" class="docChip" hidden target="_blank" rel="noopener"></a>
+      <button id="docSync" class="tiny" hidden title="Check the Google Doc for changes now">Sync now</button>
       <div class="spacer"></div>
       <label class="btn">Import .txt<input id="file" type="file" accept=".txt,text/plain" hidden></label>
       <button id="clear">Clear</button>
@@ -148,6 +150,7 @@
 
 <dialog id="libDlg">
   <div class="libHead"><h3>Scripts</h3><span class="spacer"></span>
+    <button id="libDoc" class="tiny" title="Make a script from a Google Doc that stays up to date">From Google Doc…</button>
     <button id="libExport" class="tiny" title="Save a backup file of every script, folder and earlier version">Export all</button>
     <button id="libImport" class="tiny" title="Add the scripts from a backup file (nothing here is overwritten)">Import…</button>
     <input id="libImportFile" type="file" accept=".json,application/json" hidden>

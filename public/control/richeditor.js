@@ -1,9 +1,10 @@
 // A plain-text editor that shows the script's colours. The script itself is still the text with {yellow} ... {/}
 // tags (the "code"); this view hides the tags and paints the words instead. It only ever holds text nodes and
 // colour spans, so everything it stores can be turned back into the tagged text exactly.
-import { colorRuns, runsToMarkup, colorTag, cssColor, stripColorTags } from '/shared/script.js';
+import { colorRuns, runsToMarkup, colorTag, cssColor, stripColorTags, diffPlain } from '/shared/script.js';
 
 const isText = (n) => n.nodeType === Node.TEXT_NODE;
+
 
 export class RichEditor {
   /** @param {HTMLElement} el   the editable box.  @param {{onInput:(markup:string)=>void}} opts */
@@ -113,8 +114,13 @@ export class RichEditor {
   }
 
   _restore(state) {
+    const before = this.getValue();
     this.setValue(state.v, false);
-    if (state.sel) this.setPlainSelection(state.sel.start, state.sel.end);
+    // Put the cursor (not a selection) where the undo / redo changed something, so the box scrolls there and
+    // typing carries on from that spot. (Falls back to the selection saved with the state.)
+    const d = diffPlain(before, state.v);
+    if (d) this.setPlainSelection(d.end);
+    else if (state.sel) this.setPlainSelection(state.sel.start, state.sel.end);
     this._burst = false;
     this.onInput(this.getValue());
   }

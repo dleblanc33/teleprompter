@@ -151,3 +151,17 @@ test('plainOffset / markupOffset: count visible characters, ignoring colour tags
   assert.equal(markupOffset('plain', 3), 3);
   for (let p = 0; p <= 13; p++) assert.equal(plainOffset(t, markupOffset(t, p)), p, `round trip ${p}`);
 });
+
+import { diffPlain } from '../shared/script.js';
+test('diffPlain: finds the recoloured words, or where the text changed', () => {
+  assert.equal(diffPlain('a b c', 'a b c'), null);
+  // color only: the words whose color changed (positions are visible characters)
+  assert.deepEqual(diffPlain('Alpha bravo charlie', 'Alpha bravo {red}charlie{/}'), { start: 12, end: 19 });
+  assert.deepEqual(diffPlain('{red}Alpha bravo{/} x', '{red}Alpha{/} bravo x'), { start: 5, end: 11 });
+  assert.deepEqual(diffPlain('Alpha {blue}bravo{/}', 'Alpha bravo'), { start: 6, end: 11 });
+  // text added: the inserted stretch; text removed: an empty range at that spot
+  assert.deepEqual(diffPlain('Alpha delta', 'Alpha bravo delta'), { start: 6, end: 12 });
+  assert.deepEqual(diffPlain('Alpha bravo delta', 'Alpha delta'), { start: 6, end: 6 });
+  assert.deepEqual(diffPlain('', 'new'), { start: 0, end: 3 });
+  assert.deepEqual(diffPlain('x', ''), { start: 0, end: 0 });
+});

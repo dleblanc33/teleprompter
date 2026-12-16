@@ -111,6 +111,31 @@ export function markupOffset(markup, plain) {
   return Math.min(src.length, last + Math.max(0, plain - seen));
 }
 
+// The visible characters of a script, each with its color: [{ ch, color }...]
+const charsOf = (markup) => colorRuns(markup).flatMap((r) => [...r.text].map((ch) => ({ ch, color: r.color })));
+
+/**
+ * Where two versions of the script differ, in visible-character positions of the NEW one: { start, end }, or null
+ * when they are the same. Same words with different colors: the recolored stretch (to be selected). Different words:
+ * the changed stretch, empty when text was only removed (the cursor goes there).
+ */
+export function diffPlain(oldMarkup, newMarkup) {
+  const a = charsOf(oldMarkup);
+  const b = charsOf(newMarkup);
+  const sameText = a.length === b.length && a.every((c, i) => c.ch === b[i].ch);
+  if (sameText) {
+    let first = -1;
+    let last = -1;
+    for (let i = 0; i < a.length; i++) if (a[i].color !== b[i].color) { if (first < 0) first = i; last = i; }
+    return first < 0 ? null : { start: first, end: last + 1 };
+  }
+  let p = 0;
+  while (p < a.length && p < b.length && a[p].ch === b[p].ch) p++;
+  let s = 0;
+  while (s < a.length - p && s < b.length - p && a[a.length - 1 - s].ch === b[b.length - 1 - s].ch) s++;
+  return { start: p, end: b.length - s };
+}
+
 /** The CSS colour for a tag name (null for the default). */
 export const cssColor = (name) => (name ? COLORS[name] ?? name : null);
 
