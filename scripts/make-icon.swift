@@ -30,7 +30,7 @@ func art(_ rect: NSRect) {
   let barH: CGFloat = 0.055
   for i in 0..<rows {
     let d = abs(i - rows / 2)
-    let y = 0.5 + CGFloat(rows / 2 - i) * 0.105 - barH / 2   // centre row at the middle
+    let y = 0.5 + CGFloat(rows / 2 - i) * 0.105 - barH / 2   // center row at the middle
     let alpha: CGFloat = d == 0 ? 1.0 : (d == 1 ? 0.55 : (d == 2 ? 0.30 : 0.15))
     let r = NSRect(x: rect.minX + x0 * s, y: rect.minY + y * s, width: widths[i] * s, height: barH * s)
     let path = NSBezierPath(roundedRect: r, xRadius: barH * s / 2, yRadius: barH * s / 2)

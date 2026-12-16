@@ -147,7 +147,7 @@ const mac = new MacPrompter({
     onClosed: () => updateMacBtn(),
   },
 });
-// On a Mac the app has its own small window for this (no title bar, top and centre, always on top). The server opens
+// On a Mac the app has its own small window for this (no title bar, top and center, always on top). The server opens
 // it and it joins this room; "macWindows" is how many are connected. Other copies use Chrome's floating window.
 let macNative = false;
 let macWindows = 0;
@@ -170,7 +170,7 @@ function updateMacBtn() {
   $('macBtn').title = open
     ? 'Close Mac prompter'
     : macNative
-      ? 'Open Mac prompter: the script in a small window at the top centre of the screen, right under the camera, for recording on this Mac. It stays on top of other apps and voice tracking follows you.'
+      ? 'Open Mac prompter: the script in a small window at the top center of the screen, right under the camera, for recording on this Mac. It stays on top of other apps and voice tracking follows you.'
       : 'Open Mac prompter: the script in a small window that stays on top of other apps, for recording on this Mac. It opens in the lower right: drag it under the camera. Voice tracking follows you.';
 }
 macApi('GET').then((r) => { macNative = !!r.available; updateMacBtn(); }).catch(() => {});
@@ -882,9 +882,9 @@ $('menuBtn').addEventListener('click', (e) => { e.stopPropagation(); setMenu($('
 document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) setMenu(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
 
-// ---- colouring parts of the script ----------------------------------------------
-// Click a colour: with text selected, the selection becomes that colour ({colour} ... {/} tags; colour tags already in
-// it are replaced). With nothing selected, the colour is chosen for what you type next, at the cursor.
+// ---- coloring parts of the script ----------------------------------------------
+// Click a color: with text selected, the selection becomes that color ({color} ... {/} tags; color tags already in
+// it are replaced). With nothing selected, the color is chosen for what you type next, at the cursor.
 (function buildSwatches() {
   const box = $('swatches');
   const lbl = document.createElement('span');
@@ -915,7 +915,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(fa
   box.appendChild(plain);
 })();
 
-// the swatch for the colour the cursor is in (or the one just picked for typing) is outlined
+// the swatch for the color the cursor is in (or the one just picked for typing) is outlined
 function updateSwatches() {
   let cur = null;
   if (codeView) cur = (lastColorTag(scriptEl.value.slice(0, scriptEl.selectionStart || 0)) || '').replace(/[{}]/g, '') || null;
@@ -940,7 +940,7 @@ function applyColor(name) {
     b = sel ? sel.end : 0;
   }
   if (a === b) {
-    // nothing selected: the colour is for what gets typed next, right here. Nothing is selected or recoloured.
+    // nothing selected: the color is for what gets typed next, right here. Nothing is selected or recolored.
     if (!codeView) {
       if (!rich.getPlainSelection()) { rich.focus(); rich.setPlainSelection(rich.getValue() ? stripColorTags(rich.getValue()).length : 0); }
       rich.focus();
@@ -964,7 +964,7 @@ function applyColor(name) {
   const lead = seg.match(/^\s*/)[0];
   const trail = seg.match(/\s*$/)[0];
   const core = stripColorTags(seg.trim());
-  // Text after the range must keep the colour it had before, so close with whatever was in effect at its end.
+  // Text after the range must keep the color it had before, so close with whatever was in effect at its end.
   const endTag = lastColorTag(text.slice(0, b)) ?? '{/}';
   const resume = endTag === '{/}' ? '' : endTag;
   const next = lead + (name ? `{${name}}${core}${endTag}` : (resume ? `{/}${core}${resume}` : core)) + trail;

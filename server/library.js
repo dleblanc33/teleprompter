@@ -58,7 +58,7 @@ const MAX_HISTORY = 20; // earlier versions kept per script
 const MAX_HISTORY_CHARS = 2_000_000; // and no more than this much text of them
 export const MAX_IMPORT_SCRIPTS = 5000;
 /**
- * Normalise a folder path like "Sermons/2026". '' is the top level. Each part is a cleaned name; "." and ".."
+ * Normalize a folder path like "Sermons/2026". '' is the top level. Each part is a cleaned name; "." and ".."
  * are refused. Folders are only labels stored in the data folder (never directories), so a path can never
  * point anywhere on disk.
  */

@@ -30,7 +30,7 @@ test('parseDocId: Google Docs links and bare ids only', () => {
   assert.equal(parseDocId('../../etc/passwd'), null);
 });
 
-test('scriptColor: greys are default, dark colours are lightened, near-palette colours get their name', () => {
+test('scriptColor: grays are default, dark colors are lightened, near-palette colors get their name', () => {
   assert.equal(scriptColor('#000000'), null);
   assert.equal(scriptColor('#ffffff'), null);
   assert.equal(scriptColor('#666666'), null);
@@ -43,7 +43,7 @@ test('scriptColor: greys are default, dark colours are lightened, near-palette c
   assert.match(scriptColor('#ff00aa'), /^(pink|#[0-9a-f]{6})$/);
 });
 
-test('htmlToScript: paragraphs, colours, entities, line breaks; comments and footnote marks are dropped', () => {
+test('htmlToScript: paragraphs, colors, entities, line breaks; comments and footnote marks are dropped', () => {
   const { title, text } = htmlToScript(DOC_HTML);
   assert.equal(title, 'Sunday talk');
   assert.equal(text.includes('a comment that must not appear'), false);
@@ -54,8 +54,8 @@ test('htmlToScript: paragraphs, colours, entities, line breaks; comments and foo
   assert.equal(runs.find((r) => r.text === 'everyone').color, 'red');
   assert.equal(runs.find((r) => r.text === 'Blue speaker line').color, 'blue');
   assert.equal(runs.find((r) => r.text === 'A heading').color, 'yellow');
-  assert.equal(runs.find((r) => r.text.startsWith('Good morning')).color, null, 'black is the default colour');
-  // the prompter reads it as the right words with the right colours
+  assert.equal(runs.find((r) => r.text.startsWith('Good morning')).color, null, 'black is the default color');
+  // the prompter reads it as the right words with the right colors
   const p = parseScript(text);
   assert.equal(p.words.find((w) => w.text === 'everyone.' || w.text === 'everyone').color !== null, true);
   assert.equal(p.paragraphs.length, 4);

@@ -1,6 +1,6 @@
 // Read a Google Doc that is shared as "Anyone with the link can view", and turn it into script text.
 // Only the document's id is sent to Google (a plain GET of its export address); nothing about the user is.
-// The doc's text colours become the script's {colour} codes, so a doc coloured by speaker stays coloured.
+// The doc's text colors become the script's {color} codes, so a doc colored by speaker stays colored.
 import https from 'node:https';
 import { runsToMarkup, COLORS } from '../shared/script.js';
 
@@ -62,7 +62,7 @@ export function googleGet(url, { redirects = 5, timeoutMs = 15_000 } = {}) {
   });
 }
 
-// ---- colours -----------------------------------------------------------------------------------------
+// ---- colors -----------------------------------------------------------------------------------------
 const hex = (h) => {
   let s = h.replace('#', '').toLowerCase();
   if (s.length === 3) s = s.split('').map((c) => c + c).join('');
@@ -94,17 +94,17 @@ function hslToRgb([h, s, l]) {
 }
 
 /**
- * A doc colour as a script colour tag name: null for the default (black, white, greys), a palette name when
- * it is close to one, otherwise a "#rrggbb" code. Dark colours are lightened, since the prompter is black.
+ * A doc color as a script color tag name: null for the default (black, white, grays), a palette name when
+ * it is close to one, otherwise a "#rrggbb" code. Dark colors are lightened, since the prompter is black.
  */
 export function scriptColor(css) {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(css || '').trim());
   if (!m) return null;
   const rgb = hex(m[0]);
   let [h, s, l] = rgbToHsl(rgb);
-  if (s < 0.12) return null; // black, white and greys: the normal text colour
+  if (s < 0.12) return null; // black, white and grays: the normal text color
   if (l < 0.62) l = 0.62; // readable on a black screen
-  // Name it when its hue is close to a palette colour's (a saturated colour keeps its meaning: red stays red).
+  // Name it when its hue is close to a palette color's (a saturated color keeps its meaning: red stays red).
   let best = null;
   let bestD = Infinity;
   for (const [name, value] of Object.entries(COLORS)) {
@@ -127,11 +127,11 @@ const decode = (s) =>
     return ENTITIES[e.toLowerCase()] ?? m;
   });
 
-/** { title, text } from the HTML that Google Docs exports. Colours become {colour} codes. */
+/** { title, text } from the HTML that Google Docs exports. Colors become {color} codes. */
 export function htmlToScript(html) {
   const src = String(html || '');
   const title = decode((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(src) || [])[1] || '').trim();
-  // class -> colour, from the <style> block
+  // class -> color, from the <style> block
   const classColor = new Map();
   for (const st of src.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)) {
     for (const rule of st[1].matchAll(/\.([A-Za-z0-9_-]+)\s*\{([^}]*)\}/g)) {
@@ -194,7 +194,7 @@ export function htmlToScript(html) {
   return { title, text: runsToMarkup(joined) };
 }
 
-/** Plain-text export to script text (no colours), used when the HTML gives nothing. */
+/** Plain-text export to script text (no colors), used when the HTML gives nothing. */
 export function plainToScript(txt) {
   return String(txt || '')
     .replace(/^﻿/, '')

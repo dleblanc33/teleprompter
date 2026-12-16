@@ -1,6 +1,6 @@
-// A plain-text editor that shows the script's colours. The script itself is still the text with {yellow} ... {/}
+// A plain-text editor that shows the script's colors. The script itself is still the text with {yellow} ... {/}
 // tags (the "code"); this view hides the tags and paints the words instead. It only ever holds text nodes and
-// colour spans, so everything it stores can be turned back into the tagged text exactly.
+// color spans, so everything it stores can be turned back into the tagged text exactly.
 import { colorRuns, runsToMarkup, colorTag, cssColor, stripColorTags, diffPlain } from '/shared/script.js';
 
 const isText = (n) => n.nodeType === Node.TEXT_NODE;
@@ -12,7 +12,7 @@ export class RichEditor {
     this.el = el;
     this.onInput = onInput;
     this.onPending = onPending;
-    this.pending = undefined; // a colour picked with nothing selected: undefined = none, null = plain, or a colour name; the next text typed uses it
+    this.pending = undefined; // a color picked with nothing selected: undefined = none, null = plain, or a color name; the next text typed uses it
     this._pendingAt = -1;
     el.setAttribute('contenteditable', 'plaintext-only'); // Enter makes a newline, paste is plain text, no bold/italic
     this.supported = el.contentEditable === 'plaintext-only';
@@ -30,7 +30,7 @@ export class RichEditor {
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); this.undo(); }
       else if ((k === 'z' && e.shiftKey) || (k === 'y' && !e.shiftKey)) { e.preventDefault(); this.redo(); }
     });
-    // The picked colour only waits for the cursor where it was picked: moving the cursor (or selecting) drops it.
+    // The picked color only waits for the cursor where it was picked: moving the cursor (or selecting) drops it.
     document.addEventListener('selectionchange', () => {
       if (this.pending === undefined) return;
       const ps = this.getPlainSelection();
@@ -50,13 +50,13 @@ export class RichEditor {
         }
       }
       if (e.inputType.startsWith('format')) e.preventDefault(); // no rich formatting
-      // Our own undo, so that colour changes (which redraw the box) can be undone too.
+      // Our own undo, so that color changes (which redraw the box) can be undone too.
       if (e.inputType === 'historyUndo') { e.preventDefault(); this.undo(); }
       if (e.inputType === 'historyRedo') { e.preventDefault(); this.redo(); }
     });
     el.addEventListener('input', (e) => {
       this._markEmpty();
-      // Pasted text that carries colour tags (e.g. copied from the code view) becomes colours straight away, keeping the cursor.
+      // Pasted text that carries color tags (e.g. copied from the code view) becomes colors straight away, keeping the cursor.
       if (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop') {
         // (the text is the same markup either way, so the cursor's markup offset still points at the same place)
         if (this._runs().some((r) => !r.node.nodeName.startsWith('BR') && stripColorTags(r.text) !== r.text)) {
@@ -72,7 +72,7 @@ export class RichEditor {
     });
   }
 
-  /** Choose the colour for text typed at the cursor from now on (undefined: none, null: plain). */
+  /** Choose the color for text typed at the cursor from now on (undefined: none, null: plain). */
   setPending(color) {
     this.pending = color;
     if (color !== undefined) {
@@ -82,20 +82,20 @@ export class RichEditor {
     this.onPending(color);
   }
 
-  /** The colour of the text at the cursor (a colour name, or null for plain). */
+  /** The color of the text at the cursor (a color name, or null for plain). */
   colorAtCaret() {
     const sel = window.getSelection();
     if (!sel || !sel.rangeCount) return null;
     const r = sel.getRangeAt(0);
     if (!this.el.contains(r.startContainer)) return null;
-    // at the very start of a coloured span the cursor belongs to the text before it
+    // at the very start of a colored span the cursor belongs to the text before it
     let node = r.startContainer;
     if (r.startOffset === 0 && node !== this.el && !node.previousSibling && node.parentNode !== this.el) node = node.parentNode;
     const span = (node.nodeType === Node.ELEMENT_NODE ? node : node.parentNode).closest('[data-c]');
     return span && this.el.contains(span) ? span.dataset.c : null;
   }
 
-  /** Insert text at the (collapsed) cursor in `color`, splitting the coloured run it sits in. False: nothing special to do. */
+  /** Insert text at the (collapsed) cursor in `color`, splitting the colored run it sits in. False: nothing special to do. */
   _insertColored(text, color) {
     const sel = window.getSelection();
     if (!sel || !sel.rangeCount) return false;
@@ -137,7 +137,7 @@ export class RichEditor {
     return true;
   }
 
-  /** Replace everything with `markup` (text with colour tags), drawn as coloured text. `reset`: forget undo history. */
+  /** Replace everything with `markup` (text with color tags), drawn as colored text. `reset`: forget undo history. */
   setValue(markup, reset = true) {
     const frag = document.createDocumentFragment();
     for (const r of colorRuns(markup)) {
@@ -211,12 +211,12 @@ export class RichEditor {
     this.onInput(this.getValue());
   }
 
-  /** The text with colour tags (the code). */
+  /** The text with color tags (the code). */
   getValue() {
     return runsToMarkup(this._runs().map((r) => ({ text: r.text, color: r.color })));
   }
 
-  // -- text nodes and the colour each one has -----------------------------------------------------
+  // -- text nodes and the color each one has -----------------------------------------------------
   _runs() {
     const out = [];
     const walk = (node, color) => {
@@ -237,7 +237,7 @@ export class RichEditor {
     return out;
   }
 
-  /** Markup offset of a DOM position. `afterTag`: a position at the start of a coloured run counts after its tag. */
+  /** Markup offset of a DOM position. `afterTag`: a position at the start of a colored run counts after its tag. */
   _toMarkup(container, offset, afterTag) {
     const runs = this._runs();
     let target = -1;
@@ -304,7 +304,7 @@ export class RichEditor {
     sel.addRange(range);
   }
 
-  /** The selection as counts of visible characters from the start (colour tags not counted), or null. */
+  /** The selection as counts of visible characters from the start (color tags not counted), or null. */
   getPlainSelection() {
     const sel = window.getSelection();
     if (!sel || !sel.rangeCount) return null;

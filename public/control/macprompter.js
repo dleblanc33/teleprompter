@@ -3,7 +3,7 @@
 // drives it), and never changes what the iPad shows.
 //
 // MacView is what is drawn in the window. It is used in two places:
-//  - the native window (native/MacPrompter.swift, page /macprompter): no title bar, top and centre, always on top;
+//  - the native window (native/MacPrompter.swift, page /macprompter): no title bar, top and center, always on top;
 //  - MacPrompter below, for copies of the app without the native window: Chrome's Document Picture-in-Picture window
 //    (always on top, but Chrome decides where it opens), or an ordinary small window where Chrome has none.
 import { Prompter } from '/lib/prompter.js';
@@ -66,7 +66,7 @@ export class MacView {
       '<span class="sep"></span>' +
       '<button data-a="smaller" title="Smaller text">A−</button><button data-a="bigger" title="Bigger text">A+</button>' +
       '<span class="sep"></span>' +
-      (native ? `<button class="icon" data-a="home" title="Back to the top centre, under the camera">${ICON.home}</button>` : '') +
+      (native ? `<button class="icon" data-a="home" title="Back to the top center, under the camera">${ICON.home}</button>` : '') +
       `<button class="icon" data-a="close" title="Close (Esc)">${ICON.close}</button>` +
       '</div>';
     doc.body.append(root);
@@ -215,7 +215,7 @@ export class MacPrompter {
   /**
    * Open (or bring forward) the window. Must be called from a click, which Chrome requires for a floating window.
    * It is Chrome's floating window (always on top, but Chrome decides where it opens, so it is dragged into place).
-   * Where Chrome has no floating window, it is an ordinary small window placed top and centre (other windows can
+   * Where Chrome has no floating window, it is an ordinary small window placed top and center (other windows can
    * cover it).
    */
   async open() {
@@ -244,7 +244,7 @@ export class MacPrompter {
   }
 
   /**
-   * Park an ordinary small window top and centre, right under the menu bar (and so under the camera).
+   * Park an ordinary small window top and center, right under the menu bar (and so under the camera).
    */
   _place() {
     const win = this.win;

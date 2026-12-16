@@ -34,8 +34,8 @@ export class Prompter {
     this.settings = { ...DEFAULT_SETTINGS };
     this.model = { playing: false, wpm: 140, pos: 0, t: 0, ease: 0 };
     this.cur = null; // displayed position (words)
-    this.xs = []; // knot word positions (line centres)
-    this.ys = []; // knot y (px, line centre)
+    this.xs = []; // knot word positions (line centers)
+    this.ys = []; // knot y (px, line center)
     this.spans = [];
     this._lastY = NaN;
     this._lastFrame = 0;
@@ -197,7 +197,7 @@ export class Prompter {
     this._measure();
   }
 
-  /** Build the position -> y map: one knot per visual line, at the line's centre. */
+  /** Build the position -> y map: one knot per visual line, at the line's center. */
   _measure() {
     // The preview squeezes overflowing lines with a CSS transform (see _fitForcedLines). A transformed line becomes the
     // offset parent of the words inside it, so offsetTop would be measured from that line and every knot would
@@ -251,7 +251,7 @@ export class Prompter {
     });
   }
 
-  /** Scroll position that centres the visual line containing word `w` at the reading line. */
+  /** Scroll position that centers the visual line containing word `w` at the reading line. */
   lineMidAt(w) {
     const st = this.lineStarts;
     if (!st.length || w >= this.total) return w;
@@ -265,7 +265,7 @@ export class Prompter {
     return this.xs[lo];
   }
 
-  /** Inverse of yAt: the word position whose line centre sits at content-y `y`. */
+  /** Inverse of yAt: the word position whose line center sits at content-y `y`. */
   posAtY(y) {
     const { xs, ys } = this;
     const n = xs.length;

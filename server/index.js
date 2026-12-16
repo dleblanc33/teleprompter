@@ -312,7 +312,7 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
       return;
     }
     if (u.pathname === '/api/mac-helper') {
-      // The Mac prompter's native window (top and centre, always on top). GET says whether this copy has it;
+      // The Mac prompter's native window (top and center, always on top). GET says whether this copy has it;
       // POST {action:'open'|'close', room} opens it on that room's script, or closes it.
       const json = (code, obj) => send(code, JSON.stringify(obj), TYPES['.json']);
       if (!isLocalControlRequest(req, ['GET', 'POST'])) return json(403, { error: 'Only the controller on this computer can do that.' });
