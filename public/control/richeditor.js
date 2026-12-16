@@ -18,6 +18,14 @@ export class RichEditor {
     this._undoStack = [{ v: '', sel: null }]; // states, the last one is the current text
     this._redoStack = [];
     this._lastSnap = 0;
+    // Chrome only reports Cmd+Z / Cmd+Shift+Z to the page while ITS undo history has something in it, and ours
+    // replaces that history, so handle the shortcut keys directly.
+    el.addEventListener('keydown', (e) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); this.undo(); }
+      else if ((k === 'z' && e.shiftKey) || (k === 'y' && !e.shiftKey)) { e.preventDefault(); this.redo(); }
+    });
     el.addEventListener('beforeinput', (e) => {
       if (e.inputType.startsWith('format')) e.preventDefault(); // no rich formatting
       // Our own undo, so that colour changes (which redraw the box) can be undone too.
