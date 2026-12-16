@@ -721,14 +721,14 @@ function tick() {
   // Is the preview wrapping exactly like the iPad? Say so, or say why not.
   const note = $('syncNote');
   if (!displays.length) { note.textContent = ''; mismatchSince = 0; }
-  else if (prompter.forced) { note.textContent = '✓ Preview line breaks match the iPad'; note.className = 'ok'; mismatchSince = 0; }
+  else if (prompter.forced) { note.textContent = '✓ Preview line breaks match the display'; note.className = 'ok'; mismatchSince = 0; }
   else {
     if (!mismatchSince) mismatchSince = Date.now();
     if (Date.now() - mismatchSince > 2500) {
       note.className = 'warn';
       note.textContent = layoutMsg
-        ? 'Waiting for the iPad to report its new layout…'
-        : 'The iPad has not reported its layout, so the preview may wrap differently. Refresh the iPad page to load the latest version.';
+        ? 'Waiting for the display to report its new layout…'
+        : 'The display has not reported its layout, so the preview may wrap differently. Refresh the display page to load the latest version.';
     }
   }
   docTick();
@@ -828,7 +828,7 @@ $('applyUpdate').addEventListener('click', async () => {
     if (r.appRebuilt) sessionStorage.setItem('tp.notice', 'The update is installed and the ScreenCue Prompter Dock app was rebuilt. Quit the app from its Dock icon and open it again to use the new version.');
     else if (r.appError) sessionStorage.setItem('tp.notice', `The update is installed, but rebuilding the Dock app failed (${r.appError}). Run "bash scripts/build-app.sh" in the Teleprompter folder.`);
     if (r.restartNeeded && !info.supervised) {
-      return updMsg('Updated. Stop the server (Ctrl-C) and start it again, then reload this page and the iPad display.');
+      return updMsg('Updated. Stop the server (Ctrl-C) and start it again, then reload this page and the display.');
     }
     if (r.restartNeeded) {
       updMsg('Updated. Restarting the server…');
@@ -842,7 +842,7 @@ $('applyUpdate').addEventListener('click', async () => {
           if (!ok) up = true;
         } catch { up = true; }
       }
-      return updMsg('Updated. Reload this page and the iPad display.');
+      return updMsg('Updated. Reload this page and the display.');
     }
     updMsg('Updated. Reloading…');
     setTimeout(() => location.reload(), 600);
