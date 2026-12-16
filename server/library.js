@@ -54,6 +54,9 @@ export function cleanName(n) {
 const countWords = (t) => (t.match(/\S+/g) || []).length;
 
 const MAX_FOLDER_DEPTH = 6;
+const MAX_HISTORY = 20; // earlier versions kept per script
+const MAX_HISTORY_CHARS = 2_000_000; // and no more than this much text of them
+export const MAX_IMPORT_SCRIPTS = 5000;
 /**
  * Normalise a folder path like "Sermons/2026". '' is the top level. Each part is a cleaned name; "." and ".."
  * are refused. Folders are only labels stored in the data folder (never directories), so a path can never
@@ -74,6 +77,18 @@ const parentsOf = (p) => {
   return out; // "a/b" -> ["a", "a/b"]
 };
 const isInside = (p, folder) => p === folder || p.startsWith(folder + '/');
+
+/** Keep the newest MAX_HISTORY versions, and no more than MAX_HISTORY_CHARS of text in total. */
+function pruneHistory(list) {
+  const out = [];
+  let chars = 0;
+  for (const h of list.slice(0, MAX_HISTORY)) {
+    chars += String(h.text || '').length;
+    if (out.length && chars > MAX_HISTORY_CHARS) break;
+    out.push(h);
+  }
+  return out;
+}
 
 export class ScriptLibrary {
   constructor(dataDir) {
@@ -204,8 +219,94 @@ export class ScriptLibrary {
     const old = this.get(id);
     if (!old) return null;
     const rec = { ...old, name, text, folder: folder === undefined ? cleanFolder(old.folder) || '' : cleanFolder(folder) || '', updated: Date.now() };
+    if (typeof old.text === 'string' && old.text !== text) rec.history = pruneHistory([{ at: old.updated, name: old.name, text: old.text }, ...(old.history || [])]);
     this._write(rec);
     return rec;
+  }
+
+  /** Earlier versions of a script, newest first, without their text (fetch one with historyVersion). */
+  history(id) {
+    const r = this.get(id);
+    if (!r) return null;
+    return (r.history || []).map((h, index) => ({ index, at: h.at, name: h.name, words: countWords(h.text || ''), preview: String(h.text || '').replace(/\s+/g, ' ').slice(0, 140) }));
+  }
+
+  historyVersion(id, index) {
+    const r = this.get(id);
+    const h = r && (r.history || [])[index];
+    return h ? { index, at: h.at, name: h.name, text: h.text } : null;
+  }
+
+  /** Everything, for a backup file: folders, scripts and each script's history. */
+  exportAll() {
+    return {
+      format: 'screencue-prompter-scripts',
+      formatVersion: 1,
+      exported: new Date().toISOString(),
+      folders: this.folders(),
+      scripts: this._records().map((r) => ({ id: r.id, name: r.name, text: r.text, folder: cleanFolder(r.folder) || '', created: r.created, updated: r.updated, history: (r.history || []).slice(0, MAX_HISTORY) })),
+    };
+  }
+
+  /**
+   * Merge a backup file in. Nothing is ever overwritten: a script that is already here and identical is skipped,
+   * one that differs comes in as a separate copy "(imported)". Returns counts.
+   */
+  importBundle(bundle) {
+    if (!bundle || typeof bundle !== 'object' || bundle.format !== 'screencue-prompter-scripts' || !Array.isArray(bundle.scripts)) {
+      throw Object.assign(new Error('That is not a ScreenCue Prompter backup file.'), { status: 400 });
+    }
+    if (bundle.scripts.length > MAX_IMPORT_SCRIPTS) throw Object.assign(new Error(`The backup has more than ${MAX_IMPORT_SCRIPTS} scripts.`), { status: 400 });
+    const existing = new Map(this._records().map((r) => [r.id, r]));
+    const count = { added: 0, skipped: 0, copies: 0, invalid: 0, folders: 0 };
+    const num = (v, fallback) => (Number.isFinite(v) && v > 0 && v < 4e12 ? Math.round(v) : fallback);
+    for (const s of bundle.scripts) {
+      const name = cleanName(s && s.name);
+      if (!name || typeof s.text !== 'string' || s.text.length > MAX_TEXT) { count.invalid++; continue; }
+      const folder = cleanFolder(s.folder ?? '');
+      if (folder === null) { count.invalid++; continue; }
+      const same = ID_RE.test(s.id) ? existing.get(s.id) : null;
+      if (same && same.text === s.text && same.name === name && (cleanFolder(same.folder) || '') === folder) { count.skipped++; continue; }
+      const history = (Array.isArray(s.history) ? s.history : [])
+        .filter((h) => h && typeof h.text === 'string' && h.text.length <= MAX_TEXT)
+        .slice(0, MAX_HISTORY)
+        .map((h) => ({ at: num(h.at, Date.now()), name: cleanName(h.name) || name, text: h.text }));
+      const clash = same || (ID_RE.test(s.id) && existing.has(s.id));
+      const id = ID_RE.test(s.id) && !clash ? s.id : crypto.randomUUID();
+      const rec = { id, name: clash ? cleanName(`${name} (imported)`) || name : name, text: s.text, folder, created: num(s.created, Date.now()), updated: num(s.updated, Date.now()), ...(history.length ? { history: pruneHistory(history) } : {}) };
+      this._write(rec);
+      existing.set(id, rec);
+      clash ? count.copies++ : count.added++;
+    }
+    const known = new Set(this.folders());
+    const add = [];
+    for (const f of Array.isArray(bundle.folders) ? bundle.folders : []) {
+      const c = cleanFolder(f);
+      if (c && !known.has(c)) { add.push(c); count.folders++; }
+    }
+    if (add.length) this._writeFolders([...this._readFolders(), ...add]);
+    return count;
+  }
+
+  /** Scripts whose name or text contains `q` (case-insensitive), with a snippet around the match in the text. */
+  search(q) {
+    const needle = String(q || '').trim().toLowerCase();
+    if (needle.length < 2) return [];
+    const out = [];
+    for (const r of this._records()) {
+      const text = String(r.text || '');
+      const t = text.toLowerCase();
+      const nameHit = String(r.name || '').toLowerCase().includes(needle);
+      const i = t.indexOf(needle);
+      if (!nameHit && i < 0) continue;
+      let snippet = '';
+      if (i >= 0) {
+        const from = Math.max(0, i - 40);
+        snippet = (from > 0 ? '…' : '') + text.slice(from, i + needle.length + 70).replace(/\s+/g, ' ') + (i + needle.length + 70 < text.length ? '…' : '');
+      }
+      out.push({ id: r.id, name: r.name, folder: cleanFolder(r.folder) || '', updated: r.updated, words: countWords(text), nameHit, snippet });
+    }
+    return out.sort((a, b) => Number(b.nameHit) - Number(a.nameHit) || b.updated - a.updated);
   }
 
   /** Rename and/or move a script without touching its text (or its "updated" time). */

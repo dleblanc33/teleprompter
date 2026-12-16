@@ -201,3 +201,108 @@ test('HTTP: library, folders and script moves work and are validated', async (t)
   const bad = await fetch(base + '/api/folders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"path":"x"}' });
   assert.equal(bad.status, 403);
 });
+
+test('history: each save that changes the text keeps the previous version (newest first, capped)', async () => {
+  const lib = new ScriptLibrary(tmp());
+  const a = lib.create({ name: 'Talk', text: 'v1 text' });
+  assert.deepEqual(lib.history(a.id), []);
+  lib.update(a.id, { name: 'Talk', text: 'v1 text' }); // nothing changed
+  assert.deepEqual(lib.history(a.id), []);
+  await new Promise((r) => setTimeout(r, 3));
+  lib.update(a.id, { name: 'Talk', text: 'v2 text here' });
+  lib.update(a.id, { name: 'Talk renamed', text: 'v3' });
+  const h = lib.history(a.id);
+  assert.deepEqual(h.map((x) => x.preview), ['v2 text here', 'v1 text']);
+  assert.equal(h[0].words, 3);
+  assert.equal(lib.historyVersion(a.id, 1).text, 'v1 text');
+  assert.equal(lib.historyVersion(a.id, 5), null);
+  assert.equal(lib.history('00000000-0000-4000-8000-000000000009'), null);
+  for (let i = 0; i < 30; i++) lib.update(a.id, { name: 'Talk', text: `version ${i}` });
+  assert.equal(lib.history(a.id).length, 20, 'capped at 20');
+  // rename / move (patch) is not a new version
+  lib.patch(a.id, { name: 'Other' });
+  assert.equal(lib.history(a.id).length, 20);
+  assert.equal(lib.list()[0].words >= 0, true, 'history is not in the list');
+  assert.equal('history' in lib.list()[0], false);
+});
+
+test('search: names and text, case-insensitive, with a snippet; short queries find nothing', () => {
+  const lib = new ScriptLibrary(tmp());
+  lib.createFolder('Sermons');
+  lib.create({ name: 'Easter message', text: 'He is risen indeed. The tomb was empty on that bright morning.', folder: 'Sermons' });
+  lib.create({ name: 'Welcome', text: 'Good morning everyone and welcome.' });
+  lib.create({ name: 'Notes', text: 'nothing relevant' });
+  assert.deepEqual(lib.search('x'), []);
+  assert.deepEqual(lib.search(''), []);
+  const r = lib.search('MORNING');
+  assert.deepEqual(r.map((x) => x.name).sort(), ['Easter message', 'Welcome']);
+  assert.match(r.find((x) => x.name === 'Welcome').snippet, /Good morning everyone/);
+  assert.equal(r.find((x) => x.name === 'Easter message').folder, 'Sermons');
+  const byName = lib.search('easter');
+  assert.equal(byName.length, 1);
+  assert.equal(byName[0].nameHit, true);
+  assert.deepEqual(lib.search('zzzz'), []);
+});
+
+test('export and import: round trip, nothing is overwritten, bad files and bad entries are refused', () => {
+  const a = new ScriptLibrary(tmp());
+  a.createFolder('Sermons/2026');
+  const s1 = a.create({ name: 'One', text: 'first text', folder: 'Sermons/2026' });
+  a.update(s1.id, { name: 'One', text: 'first text edited' });
+  const s2 = a.create({ name: 'Two', text: 'second' });
+  const bundle = JSON.parse(JSON.stringify(a.exportAll()));
+  assert.equal(bundle.format, 'screencue-prompter-scripts');
+  assert.equal(bundle.scripts.length, 2);
+  assert.deepEqual(bundle.folders, ['Sermons', 'Sermons/2026']);
+
+  const b = new ScriptLibrary(tmp());
+  assert.deepEqual(b.importBundle(bundle), { added: 2, skipped: 0, copies: 0, invalid: 0, folders: 0 }); // the folders already exist because scripts are in them
+  assert.equal(b.get(s1.id).text, 'first text edited');
+  assert.equal(b.get(s1.id).folder, 'Sermons/2026');
+  assert.equal(b.history(s1.id)[0].preview, 'first text', 'history comes along');
+  assert.ok(b.folders().includes('Sermons/2026'));
+  // importing the same file again changes nothing
+  assert.deepEqual(b.importBundle(bundle), { added: 0, skipped: 2, copies: 0, invalid: 0, folders: 0 });
+  assert.equal(b.list().length, 2);
+  // a script that was edited here since: the backup version comes in as a separate copy
+  b.update(s2.id, { name: 'Two', text: 'second, changed here' });
+  const c = b.importBundle(bundle);
+  assert.equal(c.copies, 1);
+  assert.equal(b.get(s2.id).text, 'second, changed here', 'the local one is untouched');
+  assert.ok(b.list().some((x) => x.name === 'Two (imported)'));
+  // refusals
+  assert.throws(() => b.importBundle({ format: 'other', scripts: [] }), /not a ScreenCue Prompter backup/);
+  assert.throws(() => b.importBundle(null), /not a ScreenCue Prompter backup/);
+  const messy = { format: 'screencue-prompter-scripts', scripts: [{ name: '', text: 'x' }, { name: 'ok', text: 5 }, { name: 'bad folder', text: 'x', folder: 'a/../b' }, { id: 'not-a-uuid', name: 'Fresh', text: 'fine', folder: 'New' }], folders: ['../etc', 'Good'] };
+  assert.deepEqual(b.importBundle(messy), { added: 1, skipped: 0, copies: 0, invalid: 3, folders: 1 });
+  assert.ok(b.list().some((x) => x.name === 'Fresh' && x.folder === 'New'));
+  assert.deepEqual(fs.readdirSync(b.dir).filter((f) => f.endsWith('.tmp')), []);
+});
+
+test('HTTP: export downloads a file, import merges it, search and history work, all guarded', async (t) => {
+  const s = await startServers({ port: 0, httpsPort: 0, certs: null, dataDir: tmp() });
+  t.after(() => s.close());
+  const base = `http://127.0.0.1:${s.port}`;
+  const H = { 'X-Requested-With': 'teleprompter', 'Content-Type': 'application/json' };
+  const call = (method, url, body, headers = H) => fetch(base + url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const made = await (await call('POST', '/api/scripts', { name: 'Doc', text: 'alpha beta' })).json();
+  await call('PUT', `/api/scripts/${made.id}`, { name: 'Doc', text: 'alpha beta gamma' });
+  const exp = await call('GET', '/api/export');
+  assert.equal(exp.status, 200);
+  assert.match(exp.headers.get('content-disposition'), /attachment; filename="ScreenCue-Prompter-scripts-\d{4}-\d{2}-\d{2}\.json"/);
+  const bundle = await exp.json();
+  assert.equal(bundle.scripts[0].history.length, 1);
+  assert.equal((await fetch(base + '/api/export')).status, 403, 'needs the header');
+  const imp = await (await call('POST', '/api/import', bundle)).json();
+  assert.deepEqual(imp, { added: 0, skipped: 1, copies: 0, invalid: 0, folders: 0 });
+  assert.equal((await call('POST', '/api/import', { format: 'nope' })).status, 400);
+  const found = await (await call('GET', '/api/search?q=gamma')).json();
+  assert.equal(found.length, 1);
+  assert.match(found[0].snippet, /gamma/);
+  const hist = await (await call('GET', `/api/scripts/${made.id}/history`)).json();
+  assert.equal(hist.length, 1);
+  const ver = await (await call('GET', `/api/scripts/${made.id}/history/0`)).json();
+  assert.equal(ver.text, 'alpha beta');
+  assert.equal((await call('GET', `/api/scripts/${made.id}/history/9`)).status, 404);
+  assert.equal((await call('GET', `/api/scripts/${made.id}/nonsense`)).status, 404);
+});

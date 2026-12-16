@@ -171,9 +171,19 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
       const json = (code, obj) => send(code, JSON.stringify(obj), TYPES['.json']);
       if (!isLocalControlRequest(req, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])) return json(403, { error: 'Saved scripts are only available on the computer running the server.' });
       if (!library) return json(503, { error: 'Script library unavailable.' });
-      const id = u.pathname.slice('/api/scripts/'.length);
-      const isItem = u.pathname.startsWith('/api/scripts/') && id;
+      const rest = u.pathname.startsWith('/api/scripts/') ? u.pathname.slice('/api/scripts/'.length).split('/') : [''];
+      const id = rest[0];
+      const isItem = !!id && rest.length === 1;
       (async () => {
+        if (id && rest[1] === 'history' && req.method === 'GET') {
+          if (rest.length === 2) {
+            const h = library.history(id);
+            return h ? json(200, h) : json(404, { error: 'Script not found.' });
+          }
+          const v = library.historyVersion(id, Number(rest[2]));
+          return v ? json(200, v) : json(404, { error: 'That version was not found.' });
+        }
+        if (id && rest.length > 1) return json(404, { error: 'Not found.' });
         if (!isItem && req.method === 'GET') return json(200, library.list());
         if (!isItem && req.method === 'POST') {
           const b = await readJson(req);
@@ -205,6 +215,21 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
           return r ? json(200, { id: r.id, name: r.name, folder: r.folder || '' }) : json(404, { error: 'Script not found.' });
         }
         if (isItem && req.method === 'DELETE') return library.remove(id) ? json(200, { ok: true }) : json(404, { error: 'Script not found.' });
+        return json(405, { error: 'Method not allowed.' });
+      })().catch((e) => json(e.status || 500, { error: e.message || 'Server error.' }));
+      return;
+    }
+    if (u.pathname === '/api/export' || u.pathname === '/api/import' || u.pathname === '/api/search') {
+      const json = (code, obj, extra = {}) => send(code, JSON.stringify(obj), TYPES['.json'], extra);
+      if (!isLocalControlRequest(req, ['GET', 'POST'])) return json(403, { error: 'Saved scripts are only available on the computer running the server.' });
+      if (!library) return json(503, { error: 'Script library unavailable.' });
+      (async () => {
+        if (u.pathname === '/api/search' && req.method === 'GET') return json(200, library.search(u.searchParams.get('q')));
+        if (u.pathname === '/api/export' && req.method === 'GET') {
+          const day = new Date().toISOString().slice(0, 10);
+          return json(200, library.exportAll(), { 'Content-Disposition': `attachment; filename="ScreenCue-Prompter-scripts-${day}.json"` });
+        }
+        if (u.pathname === '/api/import' && req.method === 'POST') return json(200, library.importBundle(await readJson(req, 40_000_000)));
         return json(405, { error: 'Method not allowed.' });
       })().catch((e) => json(e.status || 500, { error: e.message || 'Server error.' }));
       return;
