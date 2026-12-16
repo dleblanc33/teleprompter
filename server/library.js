@@ -271,7 +271,7 @@ export class ScriptLibrary {
         .filter((h) => h && typeof h.text === 'string' && h.text.length <= MAX_TEXT)
         .slice(0, MAX_HISTORY)
         .map((h) => ({ at: num(h.at, Date.now()), name: cleanName(h.name) || name, text: h.text }));
-      const src = s.source && s.source.type === 'gdoc' && /^[A-Za-z0-9_-]{25,}$/.test(String(s.source.docId || '')) ? { type: 'gdoc', docId: s.source.docId, url: String(s.source.url || '').slice(0, 500), synced: num(s.source.synced, Date.now()), changed: num(s.source.changed, Date.now()) } : null;
+      const src = s.source && s.source.type === 'gdoc' && /^[A-Za-z0-9_-]{25,}$/.test(String(s.source.docId || '')) ? { type: 'gdoc', docId: s.source.docId, url: String(s.source.url || '').slice(0, 500), synced: num(s.source.synced, Date.now()), changed: num(s.source.changed, Date.now()), ...(typeof s.source.docHash === 'string' && /^[0-9a-f]{40}$/.test(s.source.docHash) ? { docHash: s.source.docHash } : {}) } : null;
       const clash = same || (ID_RE.test(s.id) && existing.has(s.id));
       const id = ID_RE.test(s.id) && !clash ? s.id : crypto.randomUUID();
       const rec = { id, name: clash ? cleanName(`${name} (imported)`) || name : name, text: s.text, folder, created: num(s.created, Date.now()), updated: num(s.updated, Date.now()), ...(history.length ? { history: pruneHistory(history) } : {}), ...(src && !clash ? { source: src } : {}) };
@@ -311,20 +311,26 @@ export class ScriptLibrary {
   }
 
   /**
-   * Make a script's text the text of its Google Doc, and remember the link. A changed text goes through update(),
-   * so the text it replaces is kept in the script's history. Returns { record, changed }.
+   * Bring a script in line with its Google Doc. The doc counts as "changed" only when ITS text differs from the
+   * doc text seen at the last sync (docHash), never when the script differs from the doc: edits made here and
+   * saved are kept until the doc itself changes. `force` (linking, creating) always takes the doc's text.
+   * A changed text goes through update(), so the text it replaces is kept in history.
+   * Returns { record, changed }; `changed` means the script's text was replaced.
    */
-  applyDocText(id, text, { docId, url }) {
+  applyDocText(id, text, { docId, url, force = false }) {
     const old = this.get(id);
     if (!old) return null;
     if (typeof text !== 'string' || text.length > MAX_TEXT) throw Object.assign(new Error('That document is too large to use as a script.'), { status: 413 });
-    const changed = old.text !== text;
+    const docHash = crypto.createHash('sha1').update(text).digest('hex');
+    const prev = old.source && old.source.docId === docId ? old.source : null;
     const now = Date.now();
-    const source = { type: 'gdoc', docId, url: String(url || '').slice(0, 500), synced: now, changed: changed ? now : old.source?.changed || now };
-    let rec = changed ? this.update(id, { name: old.name, text }) : old;
+    const docChanged = !!(force || (prev && prev.docHash && prev.docHash !== docHash)); // no earlier hash (older link): learn it, do not overwrite
+    const source = { type: 'gdoc', docId, url: String(url || prev?.url || '').slice(0, 500), docHash, synced: now, changed: docChanged ? now : prev?.changed || now };
+    const replace = docChanged && old.text !== text;
+    let rec = replace ? this.update(id, { name: old.name, text }) : old;
     rec = { ...rec, source };
     this._write(rec);
-    return { record: rec, changed };
+    return { record: rec, changed: replace };
   }
 
   unlinkDoc(id) {
