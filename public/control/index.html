@@ -48,9 +48,7 @@
     </div>
     <div class="swatchBar">
       <div class="swatches" id="swatches" title="Color part of the script, e.g. one color per speaker"></div>
-      <button id="undoBtn" class="tiny" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo">↶</button>
-      <button id="redoBtn" class="tiny" title="Redo (Shift+Cmd+Z)" aria-label="Redo">↷</button>
-      <label class="codeSwitch" id="codeSwitch" title="Show the color codes, like {yellow} ... {/}, instead of coloring the words. The text underneath is the same either way."><input type="checkbox" id="codeView"> Show codes</label>
+      <label class="codeSwitch" id="codeSwitch" title="Show the color code, like {yellow} ... {/}, instead of coloring the words. The text underneath is the same either way."><input type="checkbox" id="codeView"> Show code</label>
     </div>
     <textarea id="script" spellcheck="true" placeholder="Paste or type your script here. Blank lines separate paragraphs. [Bracketed text] is shown dimmed and ignored by voice tracking. Use the color buttons above (or {yellow} text {/}) to color parts of the script." hidden></textarea>
     <div id="scriptRich" data-placeholder="Paste or type your script here. Blank lines separate paragraphs. [Bracketed text] is shown dimmed and ignored by voice tracking. Use the color buttons above (or {yellow} text {/}) to color parts of the script."></div>
@@ -156,10 +154,10 @@
     <button id="libClose" aria-label="Close" title="Close">✕</button></div>
   <div class="libBar">
     <nav id="libCrumbs" aria-label="Folder"></nav>
+    <button id="libNewFolder" class="tiny" title="New folder here" aria-label="New folder">+ Folder</button>
     <span class="spacer"></span>
     <button id="libNew" class="primary">New script</button>
-    <button id="libDoc" title="Make a script from a Google Doc">From Google Doc…</button>
-    <button id="libNewFolder">New folder</button>
+    <button id="libDoc" title="Make a script from a Google Doc">From Google Doc</button>
   </div>
   <div class="libSearchRow"><input id="libSearch" type="search" placeholder="Search..." autocomplete="off" aria-label="Search scripts"></div>
   <div id="libList"></div>
