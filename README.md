@@ -115,6 +115,8 @@ Keyboard: `Space` play/pause · `↑`/`↓` speed (Shift = bigger steps) · `←
 
 ## Voice tracking
 
+The voice panel shows which microphone is in use next to "Mic" (once Chrome has been allowed to use the microphone, it shows even with voice tracking off). Chrome's speech recognizer listens to the microphone Chrome has selected: change it in `chrome://settings/content/microphone` or the Mac's System Settings, Sound, Input (an audio interface works, and can be shared with Logic). The **Change…** button next to the name opens that Chrome setting for you (Chrome will not follow a link to a chrome:// page, so the app asks the Mac to open it). The app cannot choose a different microphone for the recognizer itself.
+
 Turn on **Follow my voice** (Chrome only; uses the Web Speech API, which sends audio to Google's speech service, so it needs internet even though the rest of the app does not).
 
 - It matches what it hears against a window just ahead of your position, tolerating skipped words, small wording changes and short ad-libs.

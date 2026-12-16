@@ -72,3 +72,20 @@ test('readCerts finds a certificate in the data folder', async () => {
   assert.equal(c.dir, path.join(dataDir, 'certs'));
   assert.equal(c.cert.toString(), 'c');
 });
+
+test('open-mic-settings: local only, needs the header, never launches anything under TP_NO_OPEN', async (t) => {
+  process.env.TP_NO_OPEN = '1';
+  t.after(() => { delete process.env.TP_NO_OPEN; });
+  const s = await startServers({ port: 0, httpsPort: 0, certs: null, dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'tp-data-')) });
+  t.after(() => s.close());
+  const url = `http://127.0.0.1:${s.port}/api/open-mic-settings`;
+  assert.equal((await fetch(url, { method: 'POST' })).status, 403, 'no header');
+  assert.equal((await fetch(url, { method: 'GET', headers: { 'X-Requested-With': 'teleprompter' } })).status, 403, 'wrong method');
+  const ok = await fetch(url, { method: 'POST', headers: { 'X-Requested-With': 'teleprompter' } });
+  if (process.platform === 'darwin') {
+    assert.equal(ok.status, 200);
+    assert.deepEqual(await ok.json(), { ok: true, skipped: true });
+  } else {
+    assert.equal(ok.status, 501);
+  }
+});

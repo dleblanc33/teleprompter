@@ -42,12 +42,14 @@ input[type=range] { width:100%; accent-color:var(--accent); }
 .checks { gap:18px; }
 .switch { display:flex; gap:6px; align-items:center; cursor:pointer; }
 #voice { gap:6px; padding:8px 12px; }
-#voice.off .meterRow, #voice.off .heard { opacity:.55; }
+#voice.off #meter, #voice.off .heard { opacity:.55; }
 .voiceHead { display:flex; align-items:center; gap:10px; }
 .voiceHead #conf { flex:1; }
 .ellipsis { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
 .meterRow .ellipsis { flex:0 1 150px; }
 .meterRow { display:flex; gap:8px; align-items:center; }
+button.tiny { padding:2px 9px; font-size:12px; border-radius:6px; white-space:nowrap; }
+#micLabel { flex:0 1 190px; min-width:0; color:var(--text); }
 #meter, #conf { flex:1; height:8px; background:#2a2e34; border-radius:4px; overflow:hidden; }
 #meterFill, #confFill { height:100%; width:0; background:var(--good); transition:width .08s linear; }
 #confFill { background:var(--yellow); transition:width .2s; }

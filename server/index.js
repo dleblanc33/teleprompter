@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import { RoomManager, normalizeRoom } from './rooms.js';
 import { ScriptLibrary, cleanName, cleanFolder, defaultDataDir, migrateLegacyData, MAX_TEXT } from './library.js';
@@ -207,6 +207,15 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
         if (isItem && req.method === 'DELETE') return library.remove(id) ? json(200, { ok: true }) : json(404, { error: 'Script not found.' });
         return json(405, { error: 'Method not allowed.' });
       })().catch((e) => json(e.status || 500, { error: e.message || 'Server error.' }));
+      return;
+    }
+    if (u.pathname === '/api/open-mic-settings') {
+      // Chrome does not let a web page link to chrome:// pages, so the server (on this Mac) opens it for you.
+      const json = (code, obj) => send(code, JSON.stringify(obj), TYPES['.json']);
+      if (!isLocalControlRequest(req, ['POST'])) return json(403, { error: 'Only the controller on this computer can do that.' });
+      if (process.platform !== 'darwin') return json(501, { error: 'Opening Chrome settings from here is only supported on a Mac.' });
+      if (process.env.TP_NO_OPEN === '1') return json(200, { ok: true, skipped: true }); // tests
+      execFile('open', ['-a', 'Google Chrome', 'chrome://settings/content/microphone'], (err) => json(err ? 500 : 200, err ? { error: 'Could not open Chrome.' } : { ok: true }));
       return;
     }
     if (u.pathname === '/api/library' || u.pathname === '/api/folders') {
