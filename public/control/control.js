@@ -278,10 +278,19 @@ fetch('/api/info').then((r) => r.json()).then((i) => { info = i; renderUrls(); r
 function renderVersion() {
   const b = info?.build;
   if (!b) return;
-  const parts = [`ScreenCue Prompter v${b.version}`];
-  if (b.commit) parts.push(b.commit);
-  if (b.built) parts.push(`built ${b.built}`);
-  $('version').textContent = parts.join(' · ');
+  // two short lines instead of one long one that wraps: the name and version, then the build details
+  const title = document.createElement('div');
+  title.className = 'verTitle';
+  title.textContent = `ScreenCue Prompter ${b.version}`;
+  const bits = [];
+  if (b.commit) bits.push(`Build ${b.commit}`);
+  if (b.built) {
+    const d = new Date(`${b.built}T12:00:00`);
+    bits.push(Number.isNaN(d.getTime()) ? b.built : d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }));
+  }
+  const detail = document.createElement('div');
+  detail.textContent = bits.join(' · ');
+  $('version').replaceChildren(title, ...(bits.length ? [detail] : []));
   $('menuBtn').textContent = `v${b.version} ▾`;
 }
 let qrIndex = 0; // which address the QR encodes (click an address to switch)
@@ -318,7 +327,7 @@ function renderUrls() {
       d.onclick = () => { qrIndex = i; renderUrls(); };
     }
   });
-  add('Scan with the camera of the device that will show the script (or type the address into its browser), then tap Tap to start.' + (info.https ? '' : ' HTTPS is off, so some devices (an iPad in Safari, for example) will not keep the screen awake: turn off its auto-lock, or run "npm run cert".'), 'muted small');
+  if (!info.https) add('HTTPS is off, so some devices (an iPad in Safari, for example) will not keep the screen awake: turn off its auto-lock, or run "npm run cert".', 'muted small');
 }
 
 // ---- transport -------------------------------------------------------------

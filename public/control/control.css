@@ -215,3 +215,5 @@ input[type=checkbox] { accent-color:var(--accent); }
 .docChip.warn { color:var(--warn); border-color:var(--warn); }
 
 #wordCount { white-space:nowrap; }
+
+#version .verTitle { color:var(--text); font-size:14px; font-weight:600; margin-bottom:1px; }
