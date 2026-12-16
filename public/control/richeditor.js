@@ -15,8 +15,14 @@ export class RichEditor {
     el.setAttribute('role', 'textbox');
     el.setAttribute('aria-multiline', 'true');
     el.spellcheck = true;
+    this._undoStack = [{ v: '', sel: null }]; // states, the last one is the current text
+    this._redoStack = [];
+    this._lastSnap = 0;
     el.addEventListener('beforeinput', (e) => {
       if (e.inputType.startsWith('format')) e.preventDefault(); // no rich formatting
+      // Our own undo, so that colour changes (which redraw the box) can be undone too.
+      if (e.inputType === 'historyUndo') { e.preventDefault(); this.undo(); }
+      if (e.inputType === 'historyRedo') { e.preventDefault(); this.redo(); }
     });
     el.addEventListener('input', (e) => {
       this._markEmpty();
@@ -25,16 +31,19 @@ export class RichEditor {
         // (the text is the same markup either way, so the cursor's markup offset still points at the same place)
         if (this._runs().some((r) => !r.node.nodeName.startsWith('BR') && stripColorTags(r.text) !== r.text)) {
           const sel = this.getSelection();
-          this.setValue(this.getValue());
+          this.setValue(this.getValue(), false);
           if (sel) this.setSelection(sel.start, sel.end);
         }
+        this.record(); // a paste is its own undo step
+      } else {
+        this.record(true); // typing: a burst of keystrokes is one undo step
       }
       this.onInput(this.getValue());
     });
   }
 
-  /** Replace everything with `markup` (text with colour tags), drawn as coloured text. */
-  setValue(markup) {
+  /** Replace everything with `markup` (text with colour tags), drawn as coloured text. `reset`: forget undo history. */
+  setValue(markup, reset = true) {
     const frag = document.createDocumentFragment();
     for (const r of colorRuns(markup)) {
       if (!r.color) {
@@ -49,6 +58,57 @@ export class RichEditor {
     }
     this.el.replaceChildren(frag);
     this._markEmpty();
+    if (reset) {
+      this._undoStack = [{ v: this.getValue(), sel: null }];
+      this._redoStack = [];
+    }
+  }
+
+  // -- undo / redo ------------------------------------------------------------------------------
+  /** Remember the current text as an undo step. `burst`: typing that follows closely joins the previous step. */
+  record(burst = false) {
+    const v = this.getValue();
+    const sel = this.getPlainSelection();
+    const top = this._undoStack[this._undoStack.length - 1];
+    if (top && top.v === v) {
+      top.sel = sel;
+      return;
+    }
+    const now = Date.now();
+    if (burst && this._undoStack.length > 1 && now - this._lastSnap < 900 && this._burst) {
+      this._undoStack[this._undoStack.length - 1] = { v, sel };
+    } else {
+      this._undoStack.push({ v, sel });
+      if (this._undoStack.length > 300) this._undoStack.shift();
+    }
+    this._burst = burst;
+    this._lastSnap = now;
+    this._redoStack = [];
+  }
+
+  canUndo() { return this._undoStack.length > 1; }
+  canRedo() { return this._redoStack.length > 0; }
+
+  undo() {
+    if (!this.canUndo()) return false;
+    this._redoStack.push(this._undoStack.pop());
+    this._restore(this._undoStack[this._undoStack.length - 1]);
+    return true;
+  }
+
+  redo() {
+    if (!this.canRedo()) return false;
+    const next = this._redoStack.pop();
+    this._undoStack.push(next);
+    this._restore(next);
+    return true;
+  }
+
+  _restore(state) {
+    this.setValue(state.v, false);
+    if (state.sel) this.setPlainSelection(state.sel.start, state.sel.end);
+    this._burst = false;
+    this.onInput(this.getValue());
   }
 
   /** The text with colour tags (the code). */

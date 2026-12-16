@@ -39,12 +39,15 @@
       <button id="newScriptBtn" title="Save this script if you like, then start a new blank one">New</button>
       <span id="scriptName"></span>
       <span id="wordCount" class="muted"></span>
+      <button id="historyBtn" class="tiny" hidden title="Earlier saved versions of this script">History</button>
       <div class="spacer"></div>
       <label class="btn">Import .txt<input id="file" type="file" accept=".txt,text/plain" hidden></label>
       <button id="clear">Clear</button>
     </div>
     <div class="swatchBar">
       <div class="swatches" id="swatches" title="Color part of the script, e.g. one color per speaker"></div>
+      <button id="undoBtn" class="tiny" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo">↶</button>
+      <button id="redoBtn" class="tiny" title="Redo (Shift+Cmd+Z)" aria-label="Redo">↷</button>
       <label class="codeSwitch" id="codeSwitch" title="Show the color codes, like {yellow} ... {/}, instead of coloring the words. The text underneath is the same either way."><input type="checkbox" id="codeView"> Show codes</label>
     </div>
     <textarea id="script" spellcheck="true" placeholder="Paste or type your script here. Blank lines separate paragraphs. [Bracketed text] is shown dimmed and ignored by voice tracking. Use the color buttons above (or {yellow} text {/}) to color parts of the script." hidden></textarea>
@@ -137,14 +140,25 @@
   </form>
 </dialog>
 
+<dialog id="histDlg">
+  <div class="libHead"><h3 id="histTitle">Earlier versions</h3><span class="spacer"></span><button id="histClose" aria-label="Close" title="Close">✕</button></div>
+  <p class="muted small histNote">Each time you save a changed script, the version it replaces is kept here (the last 20). Restoring loads a version into the editor; press Save to keep it.</p>
+  <div id="histList"></div>
+</dialog>
+
 <dialog id="libDlg">
-  <div class="libHead"><h3>Scripts</h3><button id="libClose" aria-label="Close" title="Close">✕</button></div>
+  <div class="libHead"><h3>Scripts</h3><span class="spacer"></span>
+    <button id="libExport" class="tiny" title="Save a backup file of every script, folder and earlier version">Export all</button>
+    <button id="libImport" class="tiny" title="Add the scripts from a backup file (nothing here is overwritten)">Import…</button>
+    <input id="libImportFile" type="file" accept=".json,application/json" hidden>
+    <button id="libClose" aria-label="Close" title="Close">✕</button></div>
   <div class="libBar">
     <nav id="libCrumbs" aria-label="Folder"></nav>
     <span class="spacer"></span>
     <button id="libNewFolder">New folder</button>
     <button id="libNew" class="primary">New script</button>
   </div>
+  <div class="libSearchRow"><input id="libSearch" type="search" placeholder="Search every script by name or text" autocomplete="off" aria-label="Search scripts"></div>
   <div id="libList"></div>
   <div id="libMsg" class="muted small"></div>
   <div class="libSave">

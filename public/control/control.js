@@ -192,6 +192,13 @@ function setEditorText(t) {
   if (!codeView) rich.setValue(t);
 }
 const focusEditor = () => (codeView ? scriptEl.focus() : rich.focus());
+// Undo / redo buttons. The colored view keeps its own history (so a color change can be undone); the code view uses the browser's.
+for (const [id, fn] of [['undoBtn', 'undo'], ['redoBtn', 'redo']]) {
+  $(id).addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection and focus in the box
+  $(id).addEventListener('click', () => {
+    if (codeView) { scriptEl.focus(); document.execCommand(fn); } else { rich[fn](); rich.focus(); }
+  });
+}
 applyView();
 if (!codeView) rich.setValue(script);
 $('codeView').addEventListener('change', () => {
@@ -842,10 +849,11 @@ function applyColor(name) {
     const nextText = text.slice(0, a) + next + text.slice(b);
     const from = plainOffset(nextText, a);
     const to = plainOffset(nextText, a + next.length);
-    rich.setValue(nextText);
+    rich.setValue(nextText, false); // false: keep the undo history, so the color change can be undone
     scriptEl.value = rich.getValue();
     rich.focus();
     rich.setPlainSelection(from, to); // leave the recolored words selected
+    rich.record();
     scriptEl.dispatchEvent(new Event('input'));
     return;
   }
@@ -883,6 +891,7 @@ let renamingName = false;
 function updateScriptName() {
   if (renamingName) return; // do not replace the box while it is being edited
   const el = $('scriptName');
+  $('historyBtn').hidden = !curId; // earlier versions exist only for a saved script
   el.replaceChildren();
   el.append(curId ? curName : 'Untitled');
   if (isDirty()) {
@@ -960,7 +969,10 @@ function openLibrary({ focusName = false } = {}) {
   const d = $('libDlg');
   if (!d.open) d.showModal();
   $('libName').value = curName;
-  libMsg('Tip: drag a script or folder onto a folder to move it.');
+  $('libSearch').value = '';
+  libQuery = '';
+  libResults = [];
+  libMsg('Tip: drag a script or folder onto a folder to move it. Search looks in every folder.');
   refreshLibrary();
   if (focusName) setTimeout(() => $('libName').focus(), 0);
 }
@@ -1045,7 +1057,86 @@ function makeDraggable(el, item) {
   });
 }
 
+let libQuery = '';
+let libResults = [];
+let libSearchTimer = null;
+function markInto(el, text, q) {
+  // show `text` with every occurrence of `q` highlighted (built from text nodes, never HTML)
+  const lower = text.toLowerCase();
+  const needle = q.toLowerCase();
+  let i = 0;
+  for (;;) {
+    const j = lower.indexOf(needle, i);
+    if (j < 0 || !needle) break;
+    el.append(text.slice(i, j));
+    const m = document.createElement('mark');
+    m.textContent = text.slice(j, j + needle.length);
+    el.append(m);
+    i = j + needle.length;
+  }
+  el.append(text.slice(i));
+}
+function renderSearch() {
+  const crumbs = $('libCrumbs');
+  crumbs.replaceChildren();
+  const here = document.createElement('span');
+  here.className = 'here';
+  here.textContent = `Search results for “${libQuery}”`;
+  crumbs.append(here);
+  const box = $('libList');
+  box.replaceChildren();
+  for (const it of libResults) {
+    const r = document.createElement('div');
+    r.className = 'libItem script' + (it.id === curId ? ' cur' : '');
+    r.tabIndex = 0;
+    r.setAttribute('role', 'button');
+    r.title = `Open “${it.name}”`;
+    r.innerHTML = ICON.file;
+    const info = document.createElement('div');
+    info.className = 'info';
+    const nm = document.createElement('div');
+    nm.className = 'nm';
+    markInto(nm, it.name, libQuery);
+    const sub = document.createElement('div');
+    sub.className = 'sub';
+    sub.append(`${it.folder ? it.folder.split('/').join(' › ') : 'All scripts'}${it.snippet ? ' · ' : ''}`);
+    if (it.snippet) markInto(sub, stripColorTags(it.snippet), libQuery);
+    info.append(nm, sub);
+    const more = document.createElement('button');
+    more.className = 'more';
+    more.textContent = '⋯';
+    more.setAttribute('aria-label', `Options for ${it.name}`);
+    more.addEventListener('click', (e) => { e.stopPropagation(); showRowMenu(more, [['Rename', () => renameScript(it)], ['History…', () => openHistory(it.id, it.name)], ['Move to…', () => moveScript(it)], ['Delete', () => deleteScript(it), true]]); });
+    r.append(info, more);
+    r.addEventListener('click', () => openScript(it.id));
+    r.addEventListener('keydown', (e) => { if (e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openScript(it.id); } });
+    box.append(r);
+  }
+  if (!libResults.length) {
+    const d = document.createElement('div');
+    d.className = 'libEmpty';
+    d.textContent = `Nothing found for “${libQuery}”.`;
+    box.append(d);
+  }
+}
+$('libSearch').addEventListener('input', () => {
+  libQuery = $('libSearch').value.trim();
+  clearTimeout(libSearchTimer);
+  if (libQuery.length < 2) { libResults = []; renderLibrary(); return; }
+  libSearchTimer = setTimeout(async () => {
+    const q = libQuery;
+    try {
+      const found = await libApi('GET', `/api/search?q=${encodeURIComponent(q)}`);
+      if (q === libQuery) { libResults = found; renderLibrary(); }
+    } catch (e) { libMsg(e.message, true); }
+  }, 180);
+});
+$('libSearch').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('libSearch').value) { e.preventDefault(); e.stopPropagation(); $('libSearch').value = ''; libQuery = ''; libResults = []; renderLibrary(); }
+});
+
 function renderLibrary() {
+  if (libQuery.length >= 2) return renderSearch();
   // breadcrumb
   const crumbs = $('libCrumbs');
   crumbs.replaceChildren();
@@ -1114,6 +1205,7 @@ function renderLibrary() {
   for (const it of scripts) {
     row('script' + (it.id === curId ? ' cur' : ''), ICON.file, it.name, `${it.words} words · ${new Date(it.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`, () => openScript(it.id), [
       ['Rename', () => renameScript(it)],
+      ['History…', () => openHistory(it.id, it.name)],
       ['Move to…', () => moveScript(it)],
       ['Delete', () => deleteScript(it), true],
     ], `Open “${it.name}”. Drag it onto a folder to move it.`, { kind: 'script', id: it.id, folder: it.folder || '', name: it.name });
@@ -1334,6 +1426,121 @@ async function deleteFolder(f) {
     refreshLibrary();
   } catch (e) { libMsg(e.message, true); }
 }
+
+// ---- backup: export everything to a file, import it back ---------------------------------------
+$('libExport').addEventListener('click', async () => {
+  try {
+    const r = await fetch('/api/export', { headers: { 'X-Requested-With': 'teleprompter' } });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+    const blob = await r.blob();
+    const name = (/filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '') || [])[1] || 'ScreenCue-Prompter-scripts.json';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    libMsg(`Saved “${name}” to your Downloads folder. Keep it somewhere safe.`);
+  } catch (e) { libMsg(e.message, true); }
+});
+$('libImport').addEventListener('click', () => $('libImportFile').click());
+$('libImportFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  let bundle;
+  try { bundle = JSON.parse(await f.text()); } catch { return libMsg('That file is not a valid backup.', true); }
+  try {
+    const r = await libApi('POST', '/api/import', bundle);
+    const bits = [`${r.added} new`];
+    if (r.copies) bits.push(`${r.copies} added as copies because a different version was already here`);
+    if (r.skipped) bits.push(`${r.skipped} already here`);
+    if (r.invalid) bits.push(`${r.invalid} skipped as invalid`);
+    libMsg(`Imported: ${bits.join(', ')}.`);
+    refreshLibrary();
+  } catch (err) { libMsg(err.message, true); }
+});
+
+// ---- earlier versions of a script ---------------------------------------------------------------
+const whenText = (t) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+async function openHistory(id, name) {
+  $('histTitle').textContent = `Earlier versions of “${name}”`;
+  const list = $('histList');
+  list.replaceChildren();
+  const d = $('histDlg');
+  if (!d.open) d.showModal();
+  try {
+    const items = await libApi('GET', `/api/scripts/${id}/history`);
+    if (!items.length) {
+      const e = document.createElement('div');
+      e.className = 'histEmpty';
+      e.textContent = 'No earlier versions yet. They appear after you save changes to this script.';
+      list.append(e);
+      return;
+    }
+    for (const h of items) {
+      const row = document.createElement('div');
+      row.className = 'histItem';
+      const info = document.createElement('div');
+      info.className = 'info';
+      info.innerHTML = '<div class="when"></div><div class="meta"></div><div class="prev"></div>';
+      info.querySelector('.when').textContent = whenText(h.at);
+      info.querySelector('.meta').textContent = `${h.words} word${h.words === 1 ? '' : 's'}${h.name !== name ? ` · was named “${h.name}”` : ''}`;
+      const prev = info.querySelector('.prev');
+      const short = stripColorTags(h.preview) + (h.words > 24 ? '…' : '');
+      prev.textContent = short;
+      let full = false;
+      prev.style.cursor = 'pointer';
+      prev.title = 'Click to read the whole version';
+      prev.addEventListener('click', async () => {
+        if (full) { row.classList.remove('open'); prev.textContent = short; full = false; return; }
+        try { prev.textContent = stripColorTags((await libApi('GET', `/api/scripts/${id}/history/${h.index}`)).text); row.classList.add('open'); full = true; } catch (e) { prev.textContent = e.message; }
+      });
+      const restore = document.createElement('button');
+      restore.textContent = 'Restore';
+      restore.title = 'Load this version into the editor (not saved until you press Save)';
+      restore.addEventListener('click', () => restoreVersion(id, h.index, h.at));
+      row.append(info, restore);
+      list.append(row);
+    }
+  } catch (e) {
+    const err = document.createElement('div');
+    err.className = 'histEmpty';
+    err.textContent = e.message;
+    list.append(err);
+  }
+}
+async function restoreVersion(id, index, at) {
+  try {
+    const v = await libApi('GET', `/api/scripts/${id}/history/${index}`);
+    if (id !== curId) {
+      if (!(await resolveUnsaved('Save and open'))) return;
+      loadIntoEditor(await libApi('GET', `/api/scripts/${id}`));
+    } else if (isDirty() && !(await confirmDialog({
+      title: 'Replace your unsaved changes?',
+      message: 'The editor has changes that are not saved. Restoring this version replaces them.',
+      okText: 'Replace',
+      danger: true,
+    }))) return;
+    setEditorText(v.text);
+    onScriptChanged();
+    $('histDlg').close();
+    closeLibrary();
+    await confirmDialog({
+      title: 'Version loaded',
+      message: `This is the version from ${whenText(at)}. It is not saved yet: press Save (or Cmd/Ctrl+S) to keep it, or reopen the script to go back.`,
+      okText: 'OK',
+      hideCancel: true,
+    });
+  } catch (e) {
+    libMsg(e.message, true);
+  }
+}
+$('historyBtn').addEventListener('click', () => { if (curId) openHistory(curId, curName); });
+$('histClose').addEventListener('click', () => $('histDlg').close());
+$('histDlg').addEventListener('click', (e) => { if (e.target === $('histDlg')) $('histDlg').close(); });
 
 $('libSave').addEventListener('click', () => saveScript(false));
 $('libSaveNew').addEventListener('click', () => saveScript(true));
