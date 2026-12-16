@@ -19,8 +19,8 @@ const ICON = {
   mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
-  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14M12 20V9M7.5 13.5L12 9l4.5 4.5"/></svg>',
-  top: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2.4v14H6zM19 5v14l-9.5-7z"/></svg>',
+  top: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14M12 20V9M7.5 13.5L12 9l4.5 4.5"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v2M16 20h2a2 2 0 0 0 2-2v-2"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 };
 
@@ -62,11 +62,11 @@ export class MacView {
       `<button class="icon" data-a="voice" title="Voice tracking on / off (V)">${ICON.mic}</button>` +
       `<button class="icon" data-a="play" title="Play / pause (Space)" hidden>${ICON.play}</button>` +
       '<button data-a="slower" title="Slower (↓)" hidden>−</button><span class="wpm" hidden></span><button data-a="faster" title="Faster (↑)" hidden>+</button>' +
-      `<button class="icon" data-a="top" title="Back to the top of the script (Home)">${ICON.top}</button>` +
+      `<button class="icon" data-a="top" title="Back to the beginning of the script (Home)">${ICON.top}</button>` +
       '<span class="sep"></span>' +
       '<button data-a="smaller" title="Smaller text">A−</button><button data-a="bigger" title="Bigger text">A+</button>' +
       '<span class="sep"></span>' +
-      (native ? `<button class="icon" data-a="home" title="Back to the top center, under the camera">${ICON.home}</button>` : '') +
+      (native ? `<button class="icon" data-a="home" title="Move the window back to the center, under the camera">${ICON.home}</button>` : '') +
       `<button class="icon" data-a="close" title="Close (Esc)">${ICON.close}</button>` +
       '</div>';
     doc.body.append(root);
