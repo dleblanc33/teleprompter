@@ -119,6 +119,12 @@ The buttons write simple tags into the script, which you can also type by hand: 
 
 Keyboard: `Space` play/pause · `↑`/`↓` speed (Shift = bigger steps) · `←`/`→` or `Page Up`/`Page Down` (presentation clickers) paragraph · `Home` or `Enter` top · `V` voice. Shortcuts are ignored while you type in the script box. The script and settings are saved in this browser automatically.
 
+### Mac prompter (record on the MacBook itself)
+
+For a quick talking-head video with the MacBook's own camera, press **Mac prompter** in the top bar. A small window (about 340 px wide, three lines high) opens with your script, and voice tracking turns on so it follows you as you speak. Drag it right under the camera (below the menu bar, as close to the lens as macOS lets a window go) and it stays there. It uses Chrome's floating window, so it stays on top of other apps such as Photo Booth, QuickTime or Zoom; in a Chrome without that feature it is an ordinary small window instead, which other windows can cover. The camera never sees it. A screen recording of the display would.
+
+All lines are the same size; the line you are reading is bright and the lines around it are dimmed, and your script colors show. Pointing at the window shows a small control bar that fades out again: the mic (voice tracking on / off), A− / A+ for the text size (remembered), and close. With voice tracking off the bar also has play / pause and the speed. Click a line to jump to it. Keys: `Space` play/pause · `V` voice · `↑`/`↓` speed · `Home` top · `Esc` close. It shows the same script and position as the iPad (and the iPad is not changed by anything you do here), so you can use both at once. The controller window has to stay open (it can be behind other windows); it is what listens to your voice.
+
 ## Voice tracking
 
 The voice panel shows which microphone is in use next to "Mic" (once Chrome has been allowed to use the microphone, it shows even with voice tracking off). Chrome's speech recognizer listens to the microphone Chrome has selected: change it in `chrome://settings/content/microphone` or the Mac's System Settings, Sound, Input (an audio interface works, and can be shared with Logic). The **Change…** button next to the name opens that Chrome setting for you (Chrome will not follow a link to a chrome:// page, so the app asks the Mac to open it). The app cannot choose a different microphone for the recognizer itself.
