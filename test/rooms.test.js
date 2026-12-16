@@ -177,3 +177,54 @@ test('dim strength: 0 to 0.9, no on/off flag any more', () => {
   assert.equal(sanitizeSettings({ dimOpacity: -1 }).dimOpacity, 0);
   assert.equal(sanitizeSettings({ dimOpacity: 'x' }).dimOpacity, DEFAULT_SETTINGS.dimOpacity);
 });
+
+test('Mac prompter window: joins as its own role, follows the room, and asks the controller to act', () => {
+  const rm = new RoomManager();
+  const ctl = client(), mac = client(), d = client();
+  rm.handle(ctl, { type: 'join', role: 'controller', room: 'ABCDE' });
+  rm.handle(ctl, { type: 'state', script: 'hello there' });
+  rm.handle(ctl, { type: 'mac', voice: true });
+  rm.handle(d, { type: 'join', role: 'display', room: 'ABCDE', w: 100, h: 100 });
+  rm.handle(mac, { type: 'join', role: 'mac', room: 'abcde' });
+  assert.equal(mac.last('joined').role, 'mac');
+  assert.equal(mac.last('joined').snapshot.script, 'hello there');
+  assert.deepEqual(mac.last('mac'), { type: 'mac', voice: true }, 'told about voice tracking on joining');
+  // it is neither a display nor a controller
+  const p = ctl.last('presence');
+  assert.deepEqual([p.displays.length, p.controllers, p.macs], [1, 1, 1]);
+  assert.equal(rm.macCount('ABCDE'), 1);
+  assert.equal(mac.last('presence'), undefined);
+
+  rm.handle(ctl, { type: 'playback', playing: true, wpm: 150, pos: 3 });
+  assert.equal(mac.last('playback').pos, 3);
+  rm.handle(ctl, { type: 'mac', voice: false });
+  assert.equal(mac.last('mac').voice, false);
+  assert.equal(d.last('mac'), undefined, 'displays are not told');
+
+  // its buttons go to the controller only, cleaned up
+  rm.handle(mac, { type: 'cmd', action: 'seek', value: 12.5 });
+  assert.deepEqual(ctl.last('maccmd'), { type: 'maccmd', action: 'seek', value: 12.5 });
+  rm.handle(mac, { type: 'cmd', action: 'speed', value: 9999 });
+  assert.equal(ctl.last('maccmd').value, 100);
+  rm.handle(mac, { type: 'cmd', action: 'play' });
+  assert.deepEqual(ctl.last('maccmd'), { type: 'maccmd', action: 'play' });
+  const before = ctl.got.length;
+  rm.handle(mac, { type: 'cmd', action: 'format-disk' });
+  rm.handle(mac, { type: 'state', script: 'hijack' }); // it cannot change the script or the playback
+  rm.handle(mac, { type: 'playback', playing: false, pos: 0 });
+  rm.handle(mac, { type: 'layout', sig: 'x', starts: [0] });
+  assert.equal(ctl.got.length, before);
+  assert.equal(d.last('maccmd'), undefined);
+  assert.equal(rm.rooms.get('ABCDE').snapshot.script, 'hello there');
+
+  // closing: every window, or one room's
+  assert.equal(rm.quitMacs('ZZZZZ'), 0);
+  assert.equal(rm.quitMacs(), 1);
+  assert.equal(mac.last('quit').type, 'quit');
+  rm.leave(mac);
+  assert.equal(ctl.last('presence').macs, 0);
+  // a Mac window needs a room code, like a display
+  const lost = client();
+  rm.handle(lost, { type: 'join', role: 'mac', room: '' });
+  assert.equal(lost.last('error').error, 'bad-room');
+});

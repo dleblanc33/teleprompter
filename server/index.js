@@ -9,6 +9,7 @@ import { WebSocketServer } from 'ws';
 import { RoomManager, normalizeRoom } from './rooms.js';
 import { ScriptLibrary, cleanName, cleanFolder, defaultDataDir, migrateLegacyData, MAX_TEXT } from './library.js';
 import { parseDocId, fetchDocScript, DocError } from './gdocs.js';
+import { MacHelper } from './machelper.js';
 import { checkUpdates, checkRelease, applyRelease, installContext, isCheckout, applyUpdate, isLoopback, isLocalControlRequest } from './update.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -60,6 +61,7 @@ function resolveStatic(urlPath) {
   if (p === '/' || p === '') return null;
   if (p === '/control' || p === '/control/') p = '/control/index.html';
   if (p === '/display' || p === '/display/') p = '/display/index.html';
+  if (p === '/macprompter' || p === '/macprompter/') p = '/macprompter/index.html';
   let base = PUBLIC;
   if (p.startsWith('/shared/')) {
     base = SHARED;
@@ -111,7 +113,7 @@ function readJson(req, limit = 700_000) {
   });
 }
 
-export function createApp({ publicUrls = () => ({}), library = null, dataDir = null, gdocFetch = fetchDocScript } = {}) {
+export function createApp({ publicUrls = () => ({}), library = null, dataDir = null, gdocFetch = fetchDocScript, macHelper = null } = {}) {
   const gdocLast = new Map(); // script id -> when its Google Doc was last fetched (to stay polite)
   const rooms = new RoomManager();
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 });
@@ -309,6 +311,32 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
       })().catch((e) => json(e.status || 500, { error: e.message || 'Server error.' }));
       return;
     }
+    if (u.pathname === '/api/mac-helper') {
+      // The Mac prompter's native window (top and centre, always on top). GET says whether this copy has it;
+      // POST {action:'open'|'close', room} opens it on that room's script, or closes it.
+      const json = (code, obj) => send(code, JSON.stringify(obj), TYPES['.json']);
+      if (!isLocalControlRequest(req, ['GET', 'POST'])) return json(403, { error: 'Only the controller on this computer can do that.' });
+      const available = !!macHelper?.available();
+      if (req.method === 'GET') return json(200, { available });
+      readJson(req, 2000)
+        .then((b) => {
+          const room = normalizeRoom(b.room);
+          if (b.action === 'close') {
+            rooms.quitMacs(room || null); // a window left from before a restart closes itself when asked
+            macHelper?.close();
+            return json(200, { ok: true });
+          }
+          if (b.action !== 'open') return json(400, { error: 'Unknown action.' });
+          if (!available) return json(501, { error: 'The Mac prompter window is not part of this copy of the app.' });
+          if (room.length < 4) return json(400, { error: 'Missing room code.' });
+          rooms.quitMacs(); // only ever one window
+          const port = publicUrls().http ?? req.socket.localPort;
+          const ok = macHelper.open(`http://127.0.0.1:${port}/macprompter?room=${room}`);
+          return json(ok ? 200 : 500, ok ? { ok: true } : { error: 'Could not open the Mac prompter window.' });
+        })
+        .catch((e) => json(e.status || 400, { error: e.message }));
+      return;
+    }
     if (u.pathname === '/api/app-windows') {
       if (!isLocalControlRequest(req, ['GET'])) return send(403, JSON.stringify({ error: 'Local only.' }), TYPES['.json']);
       return send(200, JSON.stringify({ count: rooms.appWindowCount() }), TYPES['.json']);
@@ -424,9 +452,9 @@ export function readCerts(dataDir = defaultDataDir()) {
 }
 
 /** Start HTTP (and HTTPS when certs exist). Resolves with listening info. */
-export async function startServers({ port = 3000, httpsPort = 3443, host = '0.0.0.0', dataDir = defaultDataDir(), certs = readCerts(dataDir), gdocFetch } = {}) {
+export async function startServers({ port = 3000, httpsPort = 3443, host = '0.0.0.0', dataDir = defaultDataDir(), certs = readCerts(dataDir), gdocFetch, macHelper = null } = {}) {
   const urls = {};
-  const app = createApp({ publicUrls: () => urls, library: new ScriptLibrary(dataDir), dataDir, ...(gdocFetch ? { gdocFetch } : {}) });
+  const app = createApp({ publicUrls: () => urls, library: new ScriptLibrary(dataDir), dataDir, macHelper, ...(gdocFetch ? { gdocFetch } : {}) });
   const servers = [];
   const listen = (srv, p) =>
     new Promise((resolve, reject) => {
@@ -457,6 +485,7 @@ export async function startServers({ port = 3000, httpsPort = 3443, host = '0.0.
     certDir,
     close: async () => {
       app.close();
+      macHelper?.close();
       for (const ws of app.sockets.clients) ws.terminate();
       await Promise.all(servers.map((s) => new Promise((r) => s.close(r))));
     },
@@ -470,7 +499,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   migrateLegacyData();
   let s;
   try {
-    s = await startServers({ port, httpsPort, host });
+    const macHelper = new MacHelper(ROOT);
+    s = await startServers({ port, httpsPort, host, macHelper });
+    // Stopping the server (Ctrl+C, quitting the Dock app, closing the terminal) closes the Mac prompter window with it.
+    // A restart for an update (exit code 75) leaves the window open: it joins the new server by itself.
+    for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => { macHelper.close(); process.exit(0); });
   } catch (err) {
     if (err.code === 'EADDRINUSE') {
       console.error(`\nPort ${err.port ?? port} is already in use by another program.`);

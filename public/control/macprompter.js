@@ -2,8 +2,10 @@
 // talking-head videos on the MacBook itself. It follows the same playback as the iPad (and voice tracking, which
 // drives it), and never changes what the iPad shows.
 //
-// The window is Chrome's Document Picture-in-Picture window (always on top, even over other apps). Where that is not
-// available it is an ordinary small window instead (which can be covered by other windows).
+// MacView is what is drawn in the window. It is used in two places:
+//  - the native window (native/MacPrompter.swift, page /macprompter): no title bar, top and centre, always on top;
+//  - MacPrompter below, for copies of the app without the native window: Chrome's Document Picture-in-Picture window
+//    (always on top, but Chrome decides where it opens), or an ordinary small window where Chrome has none.
 import { Prompter } from '/lib/prompter.js';
 import { sanitizeSettings, DEFAULT_SETTINGS } from '/shared/settings.js';
 
@@ -17,8 +19,11 @@ const ICON = {
   mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14M12 20V9M7.5 13.5L12 9l4.5 4.5"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 };
+
+const NOTHING = 'Nothing to read yet. Type or paste a script in the controller.';
 
 const loadSaved = () => {
   try {
@@ -33,6 +38,154 @@ export function macSettings(fontSize) {
   return sanitizeSettings({ fontSize, lineHeight: 1.4, margin: 5, readLine: 0.5, mirror: false, flip: false, marker: false, dimOpacity: 0.6 }, DEFAULT_SETTINGS);
 }
 
+/** The script, the dimming and the fading controls, drawn into a window's document. */
+export class MacView {
+  /**
+   * @param {{win:Window, clock:{serverNow:()=>number}, hooks:object, native?:boolean}} o
+   * hooks: onTogglePlay(), onToggleVoice(), onSpeed(delta), onSeek(pos), onClose(), onHome() (native window only)
+   */
+  constructor({ win, clock, hooks, native = false }) {
+    this.win = win;
+    this.hooks = hooks;
+    this.fs = Math.min(FS_MAX, Math.max(FS_MIN, Number(loadSaved().fontSize) || 18));
+    this.voice = false;
+    this.playing = false;
+    this.wpm = 140;
+    const doc = win.document;
+    const root = doc.createElement('div');
+    root.className = 'mp';
+    root.innerHTML =
+      '<div class="mp-stage"></div><div class="mp-hint"></div>' +
+      `<div class="mp-mic" title="Voice tracking">${ICON.mic}</div>` +
+      '<div class="mp-bar">' +
+      `<button class="icon" data-a="voice" title="Voice tracking on / off (V)">${ICON.mic}</button>` +
+      `<button class="icon" data-a="play" title="Play / pause (Space)" hidden>${ICON.play}</button>` +
+      '<button data-a="slower" title="Slower (↓)" hidden>−</button><span class="wpm" hidden></span><button data-a="faster" title="Faster (↑)" hidden>+</button>' +
+      '<span class="sep"></span>' +
+      '<button data-a="smaller" title="Smaller text">A−</button><button data-a="bigger" title="Bigger text">A+</button>' +
+      '<span class="sep"></span>' +
+      (native ? `<button class="icon" data-a="home" title="Back to the top centre, under the camera">${ICON.home}</button>` : '') +
+      `<button class="icon" data-a="close" title="Close (Esc)">${ICON.close}</button>` +
+      '</div>';
+    doc.body.append(root);
+    this.root = root;
+    this.micEl = root.querySelector('.mp-mic');
+    this.hint = root.querySelector('.mp-hint');
+    this.bar = root.querySelector('.mp-bar');
+    this.hintText = NOTHING;
+    const stage = root.querySelector('.mp-stage');
+    this.prompter = new Prompter(stage, clock, { ignoreFlip: true, win, dim: { band: 0.55, ramp: 0.5 } });
+    this.prompter.setSettings(macSettings(this.fs));
+    this.prompter.start();
+    this._syncUI();
+
+    // controls: they appear while the pointer is over the window and fade out a couple of seconds after it stops
+    let fade = null;
+    const sleepIn = (ms) => {
+      win.clearTimeout(fade);
+      fade = win.setTimeout(() => root.classList.remove('active'), ms);
+    };
+    const wake = () => {
+      root.classList.add('active');
+      sleepIn(2200);
+    };
+    root.addEventListener('mousemove', wake);
+    root.addEventListener('mouseenter', wake);
+    root.addEventListener('mouseleave', () => sleepIn(600));
+    // the native window calls these, because a page is not told about the pointer while another app is in front
+    win.mpWake = wake;
+    win.mpSleep = () => sleepIn(600);
+    this.bar.addEventListener('click', (e) => {
+      const a = e.target.closest('button')?.dataset.a;
+      if (!a) return;
+      e.stopPropagation();
+      if (a === 'voice') hooks.onToggleVoice();
+      else if (a === 'play') hooks.onTogglePlay();
+      else if (a === 'slower') hooks.onSpeed(-5);
+      else if (a === 'faster') hooks.onSpeed(5);
+      else if (a === 'smaller') this.setFontSize(this.fs - 2);
+      else if (a === 'bigger') this.setFontSize(this.fs + 2);
+      else if (a === 'home') hooks.onHome?.();
+      else if (a === 'close') hooks.onClose();
+    });
+    // a click on the text jumps to that line
+    stage.addEventListener('click', (e) => {
+      const p = this.prompter;
+      if (!p.total || p.cur == null) return;
+      const r = stage.getBoundingClientRect();
+      const cy = e.clientY - r.top - p.settings.readLine * r.height + p.yAt(p.cur);
+      hooks.onSeek(p.lineMidAt(Math.floor(p.posAtY(cy))));
+    });
+    win.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const act = {
+        Space: () => hooks.onTogglePlay(),
+        KeyV: () => hooks.onToggleVoice(),
+        ArrowUp: () => hooks.onSpeed(e.shiftKey ? 20 : 5),
+        ArrowDown: () => hooks.onSpeed(e.shiftKey ? -20 : -5),
+        Home: () => hooks.onSeek(0),
+        Escape: () => hooks.onClose(),
+      }[e.code];
+      if (!act) return;
+      e.preventDefault();
+      act();
+    });
+    wake();
+  }
+
+  destroy() {
+    this.prompter.stop();
+    this.root.remove();
+  }
+
+  setFontSize(px) {
+    this.fs = Math.min(FS_MAX, Math.max(FS_MIN, Math.round(px)));
+    try { localStorage.setItem(STORE, JSON.stringify({ fontSize: this.fs })); } catch { /* ignore */ }
+    this.prompter.setSettings(macSettings(this.fs));
+  }
+
+  setContent(textOrParsed) {
+    this.prompter.setContent(textOrParsed);
+    this._syncUI();
+  }
+
+  setModel(m) {
+    this.playing = !!m.playing;
+    this.wpm = m.wpm;
+    this.prompter.setModel(m);
+    this._syncUI();
+  }
+
+  setVoice(on) {
+    this.voice = !!on;
+    this._syncUI();
+  }
+
+  setCountdown(n) {
+    this.prompter.setCountdown(n);
+  }
+
+  /** Words shown when there is no script (or something is wrong). */
+  setHint(text) {
+    this.hintText = text || NOTHING;
+    this._syncUI();
+  }
+
+  _syncUI() {
+    this.micEl.classList.toggle('on', this.voice);
+    const q = (a) => this.bar.querySelector(`[data-a="${a}"]`);
+    q('voice').classList.toggle('on', this.voice);
+    // with voice tracking off, the speed controls and play button are how the text moves
+    for (const a of ['play', 'slower', 'faster']) q(a).hidden = this.voice;
+    this.bar.querySelector('.wpm').hidden = this.voice;
+    this.bar.querySelector('.wpm').textContent = `${Math.round(this.wpm)} wpm`;
+    q('play').innerHTML = this.playing ? ICON.pause : ICON.play;
+    this.hint.textContent = this.hintText;
+    this.hint.classList.toggle('on', !this.prompter.total);
+  }
+}
+
+/** Chrome's floating window, for copies of the app that do not have the native window. */
 export class MacPrompter {
   /**
    * @param {{clock:{serverNow:()=>number}, getContent:()=>object, getModel:()=>object, hooks:object}} o
@@ -44,11 +197,8 @@ export class MacPrompter {
     this.getModel = getModel;
     this.hooks = hooks;
     this.win = null;
-    this.prompter = null;
-    this.fs = Math.min(FS_MAX, Math.max(FS_MIN, Number(loadSaved().fontSize) || 18));
+    this.view = null;
     this.voice = false;
-    this.playing = false;
-    this.wpm = 140;
   }
 
   get isOpen() {
@@ -63,16 +213,16 @@ export class MacPrompter {
    * Open (or bring forward) the window. Must be called from a click, which Chrome requires for a floating window.
    * It is Chrome's floating window (always on top, but Chrome decides where it opens, so it is dragged into place).
    * Where Chrome has no floating window, it is an ordinary small window placed top and centre (other windows can
-   * cover it). mode 'window' asks for that ordinary window.
+   * cover it).
    */
-  async open(mode = 'float') {
+  async open() {
     if (this.isOpen) {
       this.win.focus?.();
       return true;
     }
     let win = null;
     let floating = false;
-    if (mode === 'float' && MacPrompter.floating) {
+    if (MacPrompter.floating) {
       try {
         win = await window.documentPictureInPicture.requestWindow({ width: W, height: H });
         floating = !!win;
@@ -110,10 +260,14 @@ export class MacPrompter {
   close() {
     const w = this.win;
     if (!w) return;
-    this.win = null;
-    this.prompter?.stop();
-    this.prompter = null;
+    this._gone();
     try { w.close(); } catch { /* ignore */ }
+  }
+
+  _gone() {
+    this.win = null;
+    this.view?.prompter.stop();
+    this.view = null;
     this.hooks.onClosed?.();
   }
 
@@ -121,132 +275,40 @@ export class MacPrompter {
     const win = this.win;
     const doc = win.document;
     doc.title = 'ScreenCue Prompter';
+    doc.body.innerHTML = '';
     for (const href of ['/lib/prompter.css', '/control/macprompter.css']) {
       const l = doc.createElement('link');
       l.rel = 'stylesheet';
       l.href = new URL(href, location.href).href;
       doc.head.append(l);
     }
-    doc.body.innerHTML =
-      '<div class="mp"><div class="mp-stage"></div><div class="mp-hint">Nothing to read yet. Type or paste a script in the controller.</div>' +
-      `<div class="mp-mic" title="Voice tracking">${ICON.mic}</div>` +
-      '<div class="mp-bar">' +
-      `<button class="icon" data-a="voice" title="Voice tracking on / off (V)">${ICON.mic}</button>` +
-      `<button class="icon" data-a="play" title="Play / pause (Space)" hidden>${ICON.play}</button>` +
-      '<button data-a="slower" title="Slower (↓)" hidden>−</button><span class="wpm" hidden></span><button data-a="faster" title="Faster (↑)" hidden>+</button>' +
-      '<span class="sep"></span>' +
-      '<button data-a="smaller" title="Smaller text">A−</button><button data-a="bigger" title="Bigger text">A+</button>' +
-      '<span class="sep"></span>' +
-      `<button class="icon" data-a="close" title="Close">${ICON.close}</button>` +
-      '</div></div>';
-    this.root = doc.querySelector('.mp');
-    this.micEl = doc.querySelector('.mp-mic');
-    this.hint = doc.querySelector('.mp-hint');
-    this.bar = doc.querySelector('.mp-bar');
-    const stage = doc.querySelector('.mp-stage');
-    this.prompter = new Prompter(stage, this.clock, { ignoreFlip: true, win, dim: { band: 0.55, ramp: 0.5 } });
-    this.prompter.setSettings(macSettings(this.fs));
-    this.prompter.setContent(this.getContent());
-    this.prompter.setModel(this.getModel());
-    this.prompter.start();
-    this._syncUI();
-
-    // controls: they appear while the pointer is over the window and fade out a couple of seconds after it stops
-    let fade = null;
-    const wake = () => {
-      this.root.classList.add('active');
-      win.clearTimeout(fade);
-      fade = win.setTimeout(() => this.root.classList.remove('active'), 2200);
-    };
-    this.root.addEventListener('mousemove', wake);
-    this.root.addEventListener('mouseenter', wake);
-    this.root.addEventListener('mouseleave', () => { win.clearTimeout(fade); fade = win.setTimeout(() => this.root.classList.remove('active'), 600); });
-    this.bar.addEventListener('click', (e) => {
-      const a = e.target.closest('button')?.dataset.a;
-      if (!a) return;
-      e.stopPropagation();
-      if (a === 'voice') this.hooks.onToggleVoice();
-      else if (a === 'play') this.hooks.onTogglePlay();
-      else if (a === 'slower') this.hooks.onSpeed(-5);
-      else if (a === 'faster') this.hooks.onSpeed(5);
-      else if (a === 'smaller') this.setFontSize(this.fs - 2);
-      else if (a === 'bigger') this.setFontSize(this.fs + 2);
-      else if (a === 'close') this.close();
+    const h = this.hooks;
+    this.view = new MacView({
+      win,
+      clock: this.clock,
+      hooks: { onTogglePlay: h.onTogglePlay, onToggleVoice: h.onToggleVoice, onSpeed: h.onSpeed, onSeek: h.onSeek, onClose: () => this.close() },
     });
-    // a click on the text jumps to that line
-    stage.addEventListener('click', (e) => {
-      const p = this.prompter;
-      if (!p || p.cur == null) return;
-      const r = stage.getBoundingClientRect();
-      const cy = e.clientY - r.top - this.prompter.settings.readLine * r.height + p.yAt(p.cur);
-      const pos = p.posAtY(cy);
-      this.hooks.onSeek(p.lineMidAt(Math.floor(pos)));
-    });
-    win.addEventListener('keydown', (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const act = {
-        Space: () => this.hooks.onTogglePlay(),
-        KeyV: () => this.hooks.onToggleVoice(),
-        ArrowUp: () => this.hooks.onSpeed(e.shiftKey ? 20 : 5),
-        ArrowDown: () => this.hooks.onSpeed(e.shiftKey ? -20 : -5),
-        Home: () => this.hooks.onSeek(0),
-        Escape: () => this.close(),
-      }[e.code];
-      if (!act) return;
-      e.preventDefault();
-      act();
-    });
-    win.addEventListener('pagehide', () => {
-      if (this.win === win) {
-        this.win = null;
-        this.prompter?.stop();
-        this.prompter = null;
-        this.hooks.onClosed?.();
-      }
-    });
-    wake();
-  }
-
-  setFontSize(px) {
-    this.fs = Math.min(FS_MAX, Math.max(FS_MIN, Math.round(px)));
-    try { localStorage.setItem(STORE, JSON.stringify({ fontSize: this.fs })); } catch { /* ignore */ }
-    this.prompter?.setSettings(macSettings(this.fs));
+    this.view.setContent(this.getContent());
+    this.view.setModel(this.getModel());
+    this.view.setVoice(this.voice);
+    win.addEventListener('pagehide', () => { if (this.win === win) this._gone(); });
   }
 
   // -- the controller pushes its state in --------------------------------------------------------
   setContent(parsed) {
-    if (!this.isOpen) return;
-    this.prompter.setContent(parsed);
-    this._syncUI();
+    if (this.isOpen) this.view.setContent(parsed);
   }
 
   setModel(m) {
-    this.playing = !!m.playing;
-    this.wpm = m.wpm;
-    if (!this.isOpen) return;
-    this.prompter.setModel(m);
-    this._syncUI();
+    if (this.isOpen) this.view.setModel(m);
   }
 
   setVoice(on) {
     this.voice = !!on;
-    this._syncUI();
+    if (this.isOpen) this.view.setVoice(on);
   }
 
   setCountdown(n) {
-    this.prompter?.setCountdown(n);
-  }
-
-  _syncUI() {
-    if (!this.isOpen || !this.root) return;
-    this.micEl.classList.toggle('on', this.voice);
-    const q = (a) => this.bar.querySelector(`[data-a="${a}"]`);
-    q('voice').classList.toggle('on', this.voice);
-    // with voice tracking off, the speed controls and play button are how the text moves
-    for (const a of ['play', 'slower', 'faster']) q(a).hidden = this.voice;
-    this.bar.querySelector('.wpm').hidden = this.voice;
-    this.bar.querySelector('.wpm').textContent = `${Math.round(this.wpm)} wpm`;
-    q('play').innerHTML = this.playing ? ICON.pause : ICON.play;
-    this.hint.classList.toggle('on', !this.prompter.total);
+    if (this.isOpen) this.view.setCountdown(n);
   }
 }

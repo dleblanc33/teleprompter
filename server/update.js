@@ -263,7 +263,7 @@ export async function dependenciesChanged(root, before, after) {
 
 /** Files whose change means the compiled Dock app is out of date. */
 export function needsAppRebuild(files) {
-  return files.some((f) => ['scripts/Teleprompter.applescript', 'scripts/build-app.sh', 'public/icons/app-icon-1024.png'].includes(f));
+  return files.some((f) => ['scripts/Teleprompter.applescript', 'scripts/build-app.sh', 'scripts/build-helper.sh', 'native/MacPrompter.swift', 'public/icons/app-icon-1024.png'].includes(f));
 }
 
 /** npm lives next to node in a normal install, but a Dock app starts us with a minimal PATH. */
@@ -311,7 +311,7 @@ export async function applyUpdate(root) {
   let appError = null;
   if (process.platform === 'darwin' && ['ScreenCue Prompter.app', 'Teleprompter.app'].some((n) => fs.existsSync(path.join(root, n))) && needsAppRebuild(files)) {
     try {
-      await run('bash', ['scripts/build-app.sh'], { cwd: root, timeout: 90_000 });
+      await run('bash', ['scripts/build-app.sh'], { cwd: root, timeout: 240_000 });
       appRebuilt = true;
     } catch (e) {
       appError = msg(e);

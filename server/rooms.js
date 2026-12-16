@@ -5,6 +5,7 @@ import { sanitizeSettings, DEFAULT_SETTINGS } from '../shared/settings.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I L O 0 1
 export const MAX_SCRIPT_CHARS = 500_000;
+const MAC_ACTIONS = ['play', 'voice', 'speed', 'seek'];
 
 export function normalizeRoom(s) {
   return String(s ?? '')
@@ -57,11 +58,13 @@ export class RoomManager {
   _presence(room) {
     const displays = [];
     let controllers = 0;
+    let macs = 0; // Mac prompter windows (the small native window under the Mac's camera)
     for (const c of room.clients) {
       if (c.role === 'display') displays.push({ id: c.id, w: c.info?.w ?? null, h: c.info?.h ?? null });
+      else if (c.role === 'mac') macs++;
       else controllers++;
     }
-    const msg = { type: 'presence', displays, controllers };
+    const msg = { type: 'presence', displays, controllers, macs };
     for (const c of room.clients) if (c.role === 'controller') c.send(msg);
   }
 
@@ -73,6 +76,17 @@ export class RoomManager {
     const room = client.room && this.rooms.get(client.room);
     if (!room) return;
     room.lastActive = this.now();
+
+    if (client.role === 'mac') {
+      // The Mac prompter window only shows the script. Its buttons and keys ask the controller to act.
+      if (msg.type === 'cmd' && MAC_ACTIONS.includes(msg.action)) {
+        const out = { type: 'maccmd', action: msg.action };
+        if (msg.action === 'speed') out.value = finite(msg.value, -100, 100, 0);
+        if (msg.action === 'seek') out.value = finite(msg.value, 0, 1e7, 0);
+        for (const c of room.clients) if (c.role === 'controller') c.send(out);
+      }
+      return;
+    }
 
     if (client.role === 'display') {
       if (msg.type === 'layout' && typeof msg.sig === 'string' && msg.sig.length < 200 && Array.isArray(msg.starts) && msg.starts.length <= 200_000) {
@@ -134,12 +148,18 @@ export class RoomManager {
         this._broadcast(room, { type: 'countdown', n }, client);
         break;
       }
+      case 'mac': {
+        // What the Mac prompter window needs to know from the controller (is voice tracking on).
+        room.mac = { type: 'mac', voice: !!msg.voice };
+        for (const c of room.clients) if (c.role === 'mac') c.send(room.mac);
+        break;
+      }
     }
   }
 
   _join(client, msg) {
     this.leave(client);
-    const role = msg.role === 'controller' ? 'controller' : 'display';
+    const role = msg.role === 'controller' ? 'controller' : msg.role === 'mac' ? 'mac' : 'display';
     let code = normalizeRoom(msg.room);
     if (code.length < 4) {
       if (role !== 'controller') return client.send({ type: 'error', error: 'bad-room' });
@@ -163,6 +183,7 @@ export class RoomManager {
     });
     this._presence(room);
     if (role === 'controller' && room.layout) client.send(room.layout);
+    if (role === 'mac' && room.mac) client.send(room.mac);
   }
 
   leave(client) {
@@ -178,6 +199,23 @@ export class RoomManager {
   appWindowCount() {
     let n = 0;
     for (const r of this.rooms.values()) for (const c of r.clients) if (c.role === 'controller' && c.app) n++;
+    return n;
+  }
+
+  /** Ask Mac prompter windows to close: the ones in one room, or (no code) every one. Returns how many were asked. */
+  quitMacs(code = null) {
+    let n = 0;
+    for (const r of this.rooms.values()) {
+      if (code && r.code !== code) continue;
+      for (const c of r.clients) if (c.role === 'mac') { c.send({ type: 'quit' }); n++; }
+    }
+    return n;
+  }
+
+  /** How many Mac prompter windows are connected to a room. */
+  macCount(code) {
+    let n = 0;
+    for (const c of this.rooms.get(code)?.clients ?? []) if (c.role === 'mac') n++;
     return n;
   }
 
