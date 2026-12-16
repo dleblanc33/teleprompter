@@ -54,7 +54,7 @@ export function googleGet(url, { redirects = 5, timeoutMs = 15_000 } = {}) {
         if (size > MAX_BYTES) { req.destroy(new DocError('network', 'The document is too large.')); return; }
         chunks.push(c);
       });
-      res.on('end', () => resolve({ status: res.statusCode, url: u.href, body: Buffer.concat(chunks).toString('utf8') }));
+      res.on('end', () => resolve({ status: res.statusCode, url: u.href, body: Buffer.concat(chunks).toString('utf8'), headers: res.headers }));
       res.on('error', reject);
     });
     req.on('timeout', () => req.destroy(new DocError('network', 'Google took too long to answer.')));
@@ -204,6 +204,28 @@ export function plainToScript(txt) {
     .trim();
 }
 
+/** The document's name from a Content-Disposition header (Google names its downloads after the doc), or ''. */
+export function titleFromDisposition(header) {
+  const h = String(header || '');
+  let name = '';
+  const star = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(h);
+  if (star) {
+    try { name = decodeURIComponent(star[1].trim()); } catch { /* fall through */ }
+  }
+  if (!name) {
+    const plain = /filename\s*=\s*"([^"]+)"/.exec(h) || /filename\s*=\s*([^;]+)/.exec(h);
+    if (plain) name = plain[1].trim();
+  }
+  return name.replace(/\.(html?|txt|zip|docx?)$/i, '').trim();
+}
+
+/** The document's name from the title of its normal page ("Name - Google Docs"), or ''. */
+export function titleFromPage(html) {
+  const t = decode((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(String(html || '')) || [])[1] || '').trim();
+  const name = t.replace(/\s*[-–]\s*Google Docs\s*$/i, '').trim();
+  return /^(Google Docs|Google Drive|Sign in|Google Accounts)$/i.test(name) ? '' : name; // a generic page, not this doc's name
+}
+
 /** Fetch a doc and convert it. `get` is injectable for tests. Throws DocError with a friendly message. */
 export async function fetchDocScript(docId, { get = googleGet } = {}) {
   const ask = async (format) => {
@@ -215,19 +237,31 @@ export async function fetchDocScript(docId, { get = googleGet } = {}) {
     if (r.status === 404) throw new DocError('not-found', 'Google could not find that document. Check the link.');
     if (r.status !== 200) throw new DocError('network', `Google answered with an error (HTTP ${r.status}).`);
     if (/<title>\s*(Sign in|Google Accounts)/i.test(r.body)) throw new DocError('not-shared', "That document isn't shared with “Anyone with the link”.");
-    return r.body;
+    return r;
   };
   let title = '';
   let text = '';
   try {
-    const out = htmlToScript(await ask('html'));
-    title = out.title;
+    const r = await ask('html');
+    const out = htmlToScript(r.body);
     text = out.text;
+    title = out.title || titleFromDisposition(r.headers && r.headers['content-disposition']);
   } catch (e) {
     if (e instanceof DocError && (e.code === 'not-shared' || e.code === 'not-found')) throw e;
     /* fall through to the plain-text export */
   }
-  if (!text.trim()) text = plainToScript(await ask('txt'));
+  if (!text.trim()) {
+    const r = await ask('txt');
+    text = plainToScript(r.body);
+    title = title || titleFromDisposition(r.headers && r.headers['content-disposition']);
+  }
   if (!text.trim()) throw new DocError('empty', 'That document is empty.');
+  if (!title) {
+    // last resort: the doc's own page carries its name in its title
+    try {
+      const page = await get(`https://docs.google.com/document/d/${docId}/edit`);
+      if (page.status === 200) title = titleFromPage(page.body);
+    } catch { /* keep the default name */ }
+  }
   return { title: title || 'Google Doc', text };
 }
