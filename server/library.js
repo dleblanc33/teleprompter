@@ -165,15 +165,20 @@ export class ScriptLibrary {
     return b;
   }
 
-  /** Delete a folder only when nothing is in it. */
-  removeFolder(p) {
+  /**
+   * Delete a folder. Normally only when nothing is in it. With `contents: true` it also permanently deletes every
+   * script in it and in its sub-folders (no undo), and returns how many scripts and sub-folders went with it.
+   */
+  removeFolder(p, { contents = false } = {}) {
     const f = cleanFolder(p);
     if (!f || !this.folders().includes(f)) throw Object.assign(new Error('Folder not found.'), { status: 404 });
-    const used = this._records().some((r) => { const x = cleanFolder(r.folder); return x && isInside(x, f); });
-    const sub = this.folders().some((x) => x !== f && x.startsWith(f + '/'));
-    if (used || sub) throw Object.assign(new Error("That folder isn't empty. Move or delete what's inside it first."), { status: 409 });
-    this._writeFolders(this._readFolders().filter((x) => x !== f));
-    return true;
+    const inside = this._records().filter((r) => { const x = cleanFolder(r.folder); return x && isInside(x, f); });
+    const subs = this.folders().filter((x) => x !== f && x.startsWith(f + '/'));
+    if ((inside.length || subs.length) && !contents) throw Object.assign(new Error("That folder isn't empty. Move or delete what's inside it first."), { status: 409 });
+    const ids = [];
+    for (const r of inside) if (this.remove(r.id)) ids.push(r.id);
+    this._writeFolders(this._readFolders().filter((x) => !isInside(x, f)));
+    return { scripts: ids.length, folders: subs.length, ids };
   }
 
   _file(id) {

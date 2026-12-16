@@ -981,7 +981,7 @@ $('libBtn').addEventListener('click', () => openLibrary());
 $('libClose').addEventListener('click', closeLibrary);
 $('libDlg').addEventListener('click', (e) => {
   if (e.target === $('libDlg')) return closeLibrary();
-  if (!e.target.closest('.rowMenu, .more')) closeRowMenu();
+  if (!e.target.closest('.rowMenu, .more, .crumbMore')) closeRowMenu();
 });
 
 async function refreshLibrary() {
@@ -1149,11 +1149,33 @@ function renderLibrary() {
     return el;
   };
   crumbs.append(mk('All scripts', '', parts.length === 0));
-  parts.forEach((part, i) => {
+  // Deep folders do not all fit: keep the last two, and fold the ones in between into a "…" that lists them,
+  // so the row (and the buttons beside it) never change size however deep you go.
+  const KEEP = 2;
+  const hidden = parts.length > KEEP ? parts.length - KEEP : 0;
+  const addSep = () => {
     const sep = document.createElement('span');
     sep.className = 'sep';
     sep.textContent = '›';
-    crumbs.append(sep, mk(part, parts.slice(0, i + 1).join('/'), i === parts.length - 1));
+    crumbs.append(sep);
+  };
+  if (hidden) {
+    addSep();
+    const more = document.createElement('button');
+    more.className = 'crumbMore';
+    more.textContent = '…';
+    more.setAttribute('aria-label', 'Show the folders in between');
+    more.title = parts.slice(0, hidden).join(' › ');
+    more.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showRowMenu(more, parts.slice(0, hidden).map((p, i) => [p, () => goFolder(parts.slice(0, i + 1).join('/'))]));
+    });
+    crumbs.append(more);
+  }
+  parts.forEach((part, i) => {
+    if (i < hidden) return;
+    addSep();
+    crumbs.append(mk(part, parts.slice(0, i + 1).join('/'), i === parts.length - 1));
   });
 
   // rows: folders first, then scripts
@@ -1418,10 +1440,26 @@ async function applyFolderMove(from, to) {
   } catch (e) { libMsg(e.message, true); }
 }
 async function deleteFolder(f) {
-  if (!(await confirmDialog({ title: `Delete the folder “${baseOf(f)}”?`, message: 'Only an empty folder can be deleted. Your scripts are never deleted by this.', okText: 'Delete folder', danger: true }))) return;
+  const inFolder = (x) => x === f || x.startsWith(f + '/');
+  const scripts = libData.scripts.filter((s) => s.folder && inFolder(s.folder)).length;
+  const subs = libData.folders.filter((x) => x !== f && x.startsWith(f + '/')).length;
+  const full = scripts > 0 || subs > 0;
+  if (!full) {
+    if (!(await confirmDialog({ title: `Delete the folder “${baseOf(f)}”?`, message: 'It is empty.', okText: 'Delete folder', danger: true }))) return;
+  } else {
+    const what = [scripts && `${scripts} script${scripts === 1 ? '' : 's'}`, subs && `${subs} folder${subs === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
+    const r = await askDialog({
+      title: `Delete “${baseOf(f)}” and everything in it?`,
+      message: `This permanently deletes ${what} inside it, with their earlier versions. It cannot be undone. Type DELETE to confirm.`,
+      input: { placeholder: 'DELETE' }, okText: 'Delete everything', requireText: 'DELETE', danger: true,
+    });
+    if (r.button !== 'ok' || (r.value || '').trim() !== 'DELETE') return;
+  }
   try {
-    await libApi('DELETE', `/api/folders?path=${encodeURIComponent(f)}`);
-    libMsg(`Deleted “${baseOf(f)}”.`);
+    const r = await libApi('DELETE', `/api/folders?path=${encodeURIComponent(f)}${full ? '&contents=DELETE' : ''}`);
+    if (libFolder === f || libFolder.startsWith(f + '/')) libFolder = parentOf(f);
+    if (curId && (r.ids || []).includes(curId)) { curId = null; curSource = null; docPending = null; setDocNote(); savedHash = ''; updateScriptName(); scheduleSave(); } // the open text stays in the editor, as an unsaved script
+    libMsg(full ? `Deleted “${baseOf(f)}” and ${r.scripts} script${r.scripts === 1 ? '' : 's'}.` : `Deleted “${baseOf(f)}”.`);
     refreshLibrary();
   } catch (e) { libMsg(e.message, true); }
 }
@@ -1734,14 +1772,15 @@ function confirmDialog({ title, message, okText = 'OK', cancelText = 'Cancel', d
  * A general in-app question: optional text input, optional list to pick from, and up to three buttons.
  * Resolves { button: 'ok' | 'mid' | 'cancel', value } where value is the text or the chosen option.
  */
-function askDialog({ title, message = '', input = null, select = null, okText = 'OK', midText = '', cancelText = 'Cancel', recent = null }) {
+function askDialog({ title, message = '', input = null, select = null, okText = 'OK', midText = '', cancelText = 'Cancel', recent = null, requireText = '', danger = false }) {
   return new Promise((resolve) => {
     const d = $('dlg');
     $('dlgTitle').textContent = title;
     $('dlgMsg').textContent = message;
     $('dlgMsg').hidden = !message;
     $('dlgOk').textContent = okText;
-    $('dlgOk').classList.remove('danger');
+    $('dlgOk').classList.toggle('danger', !!danger);
+    $('dlgOk').disabled = !!requireText; // a dangerous step stays locked until the exact word is typed
     $('dlgCancel').hidden = false;
     $('dlgCancel').textContent = cancelText;
     $('dlgMid').hidden = !midText;
@@ -1769,11 +1808,16 @@ function askDialog({ title, message = '', input = null, select = null, okText = 
       }
     }
     d.returnValue = '';
-    const onKey = (e) => { if (e.key === 'Enter' && e.target === inp) { e.preventDefault(); $('dlgOk').click(); } };
+    const onKey = (e) => { if (e.key === 'Enter' && e.target === inp) { e.preventDefault(); if (!$('dlgOk').disabled) $('dlgOk').click(); } };
+    const onType = () => { if (requireText) $('dlgOk').disabled = inp.value.trim() !== requireText; };
+    if (requireText) inp.addEventListener('input', onType);
     const onClose = () => {
       d.removeEventListener('close', onClose);
       d.removeEventListener('click', onBackdrop);
       inp.removeEventListener('keydown', onKey);
+      inp.removeEventListener('input', onType);
+      $('dlgOk').disabled = false;
+      $('dlgOk').classList.remove('danger');
       const button = d.returnValue === 'ok' || d.returnValue === 'mid' ? d.returnValue : 'cancel';
       $('dlgMid').hidden = true;
       $('dlgMsg').hidden = false;

@@ -96,7 +96,9 @@ kbd { background:#2a2e34; border:1px solid var(--line); border-bottom-width:2px;
 .libHead h3 { margin:0; font-size:17px; text-transform:none; letter-spacing:0; color:var(--text); }
 .libHead button { padding:2px 9px; background:none; border-color:transparent; color:var(--muted); }
 .libBar { display:flex; align-items:center; gap:8px; padding:6px 18px 10px; border-bottom:1px solid var(--line); }
-#libCrumbs { display:flex; align-items:center; flex-wrap:wrap; gap:2px; min-width:0; color:var(--muted); font-size:13px; }
+#libCrumbs { display:flex; align-items:center; flex-wrap:nowrap; gap:2px; min-width:0; flex:0 1 auto; overflow:hidden; color:var(--muted); font-size:13px; }
+#libCrumbs > * { flex:0 0 auto; white-space:nowrap; }
+#libCrumbs button:not(.crumbMore), #libCrumbs .here { flex:0 1 auto; min-width:0; max-width:110px; overflow:hidden; text-overflow:ellipsis; }
 #libCrumbs button { background:none; border:0; padding:2px 6px; border-radius:6px; color:var(--muted); font:inherit; cursor:pointer; }
 #libCrumbs button:hover { background:#2d3238; color:var(--text); }
 #libCrumbs .here { padding:2px 6px; color:var(--text); font-weight:600; }
@@ -179,9 +181,10 @@ input[type=checkbox] { accent-color:var(--accent); }
 
 /* search, backup, history */
 .libHead .spacer { flex:1; }
-#libNewFolder { background:none; border-color:transparent; color:var(--muted); padding:2px 8px; font-size:13px; }
+#libNewFolder { flex:none; white-space:nowrap; background:none; border-color:transparent; color:var(--muted); padding:2px 8px; font-size:13px; }
 #libNewFolder:hover { color:var(--text); background:#2d3238; }
-.libBar { flex-wrap:wrap; }
+.libBar { flex-wrap:nowrap; }
+.libBar > button { flex:none; white-space:nowrap; } /* the buttons keep their size; the folder path is what gives way */
 .libHead #libMore { font-size:18px; line-height:1; margin-right:4px; }
 .libSearchRow { padding:8px 18px 4px; }
 #libSearch { width:100%; background:#2a2e34; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 10px; font:inherit; cursor:text; }

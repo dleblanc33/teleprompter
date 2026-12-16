@@ -167,6 +167,30 @@ test('folders: scripts live in folders, empty folders persist, rename moves ever
   assert.throws(() => lib.removeFolder('Nope'), /not found/);
 });
 
+test('deleting a folder with things in it needs contents:true, and takes only what is inside', () => {
+  const lib = new ScriptLibrary(tmp());
+  const keep = lib.create({ name: 'Keep', text: 'stay', folder: 'Other' });
+  const top = lib.create({ name: 'Top', text: 'stay too' });
+  const a = lib.create({ name: 'A', text: 'one', folder: 'Sermons' });
+  const b = lib.create({ name: 'B', text: 'two', folder: 'Sermons/2026/Advent' });
+  lib.createFolder('Sermons/Empty');
+  lib.createFolder('Sermons2'); // a sibling whose name starts the same must not be touched
+  const sib = lib.create({ name: 'Sib', text: 'x', folder: 'Sermons2' });
+  assert.throws(() => lib.removeFolder('Sermons'), /isn't empty/);
+  assert.equal(lib.list().length, 5, 'nothing was deleted by the refused call');
+  const r = lib.removeFolder('Sermons', { contents: true });
+  assert.equal(r.scripts, 2);
+  assert.ok(r.folders >= 3);
+  assert.deepEqual(r.ids.sort(), [a.id, b.id].sort());
+  assert.equal(lib.get(a.id), null);
+  assert.equal(lib.get(b.id), null);
+  assert.ok(lib.get(keep.id) && lib.get(top.id) && lib.get(sib.id), 'everything outside the folder is untouched');
+  assert.deepEqual(lib.folders().sort(), ['Other', 'Sermons2']);
+  // an empty folder still deletes with no flag, and reports nothing removed
+  lib.createFolder('Blank');
+  assert.deepEqual(lib.removeFolder('Blank'), { scripts: 0, folders: 0, ids: [] });
+});
+
 test('update keeps the folder unless one is given', () => {
   const lib = new ScriptLibrary(tmp());
   const a = lib.create({ name: 'A', text: 'one', folder: 'F' });
@@ -197,6 +221,14 @@ test('HTTP: library, folders and script moves work and are validated', async (t)
   assert.equal((await call('PUT', '/api/folders', { from: 'Sermons', to: 'Talks' })).status, 200);
   assert.equal((await call('DELETE', '/api/folders?path=Talks')).status, 200);
   assert.equal((await call('DELETE', '/api/folders?path=Talks')).status, 404);
+  // a folder with a script in it: refused unless contents=DELETE is given (a stray flag value is not enough)
+  await call('POST', '/api/scripts', { name: 'Inside', text: 'q', folder: 'Full' });
+  assert.equal((await call('DELETE', '/api/folders?path=Full')).status, 409);
+  assert.equal((await call('DELETE', '/api/folders?path=Full&contents=1')).status, 409);
+  const gone = await call('DELETE', '/api/folders?path=Full&contents=DELETE');
+  assert.equal(gone.status, 200);
+  assert.equal((await gone.json()).scripts, 1);
+  assert.deepEqual((await (await call('GET', '/api/library')).json()).scripts.map((x) => x.name), ['Easter 2'], 'only the script in the folder was deleted');
   // not from another site / without the header
   const bad = await fetch(base + '/api/folders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"path":"x"}' });
   assert.equal(bad.status, 403);
