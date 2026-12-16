@@ -217,9 +217,11 @@ input[type=checkbox] { accent-color:var(--accent); }
 
 #wordCount { white-space:nowrap; }
 
-#macBtn.on { border-color:var(--accent-hi); color:var(--accent-text); }
 #version .verTitle { color:var(--text); font-size:14px; font-weight:600; margin-bottom:1px; }
 
-/* the same wide gap (42px with the header's own 10px) on both sides of the Room box */
-#macBtn { margin-right:32px; }
-header .menu { margin-left:32px; }
+#menuBtn { font-size:18px; line-height:1; padding:5px 12px; }
+.menuSect { display:flex; flex-direction:column; gap:8px; }
+.menuSect + .menuSect { border-top:1px solid var(--line); padding-top:10px; }
+.menuHead { font-weight:600; font-size:14px; }
+.menuItem { text-align:left; }
+.menuItem.on { border-color:var(--accent-hi); color:var(--accent-text); }

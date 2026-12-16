@@ -14,14 +14,20 @@
   <span id="conn" class="pill warn">Connecting…</span>
   <span id="displays" class="pill">0 displays</span>
   <div class="spacer"></div>
-  <button id="macBtn" title="Read the script in a small window under the Mac's camera, for recording on this Mac. Voice tracking follows you.">Mac prompter</button>
   <label class="room">Room
     <input id="room" maxlength="8" spellcheck="false" autocomplete="off">
   </label>
   <button id="newRoom" title="Generate a new room code">New code</button>
   <div class="menu">
-    <button id="menuBtn" aria-haspopup="true" aria-expanded="false" title="Version and updates">v… ▾</button>
+    <button id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-label="Menu" title="Menu: Mac prompter, version and updates">⋯</button>
     <div id="menuPanel" hidden>
+      <div class="menuSect">
+        <div class="menuHead">Mac prompter</div>
+        <div class="muted small">Read the script in a small window under the Mac's camera, for recording on this Mac. Voice tracking follows you.</div>
+        <button id="macFloat" class="menuItem" title="Chrome's floating window: it stays on top of other apps, but opens in the lower right, so drag it under the camera each time.">Open, stays on top</button>
+        <button id="macWindow" class="menuItem" title="A small window placed top and centre, right under the camera. Other windows can cover it.">Open, under the camera</button>
+      </div>
+      <div class="menuSect">
       <div id="version" class="muted small"></div>
       <div id="updateControls" class="menuRow" hidden>
         <button id="checkUpdate">Check for updates</button>
@@ -29,6 +35,7 @@
         <a id="releaseLink" class="btn primary" href="#" target="_blank" rel="noopener" hidden>Download update</a>
       </div>
       <div id="updateMsg" class="muted small"></div>
+      </div>
     </div>
   </div>
 </header>

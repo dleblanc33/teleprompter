@@ -59,16 +59,22 @@ export class MacPrompter {
     return typeof window !== 'undefined' && 'documentPictureInPicture' in window;
   }
 
-  /** Open (or bring forward) the window. Must be called from a click, which Chrome requires for a floating window. */
-  async open() {
+  /**
+   * Open (or bring forward) the window. Must be called from a click, which Chrome requires for a floating window.
+   * mode 'float': Chrome's floating window (always on top, but Chrome decides where it opens). mode 'window': an
+   * ordinary small window placed top and centre under the camera (other windows can cover it).
+   */
+  async open(mode = 'float') {
     if (this.isOpen) {
       this.win.focus?.();
       return true;
     }
     let win = null;
-    if (MacPrompter.floating) {
+    let floating = false;
+    if (mode === 'float' && MacPrompter.floating) {
       try {
         win = await window.documentPictureInPicture.requestWindow({ width: W, height: H });
+        floating = !!win;
       } catch { win = null; }
     }
     if (!win) {
@@ -79,13 +85,12 @@ export class MacPrompter {
     if (!win) return false;
     this.win = win;
     this._build();
-    this._place();
+    if (!floating) this._place(); // an ordinary window can be placed by the page; Chrome's floating window cannot
     return true;
   }
 
   /**
-   * Park the window top and centre, right under the menu bar (and so under the camera). A floating window may
-   * refuse to be moved by a page, in which case it stays where Chrome put it (drag it once; Chrome remembers).
+   * Park an ordinary small window top and centre, right under the menu bar (and so under the camera).
    */
   _place() {
     const win = this.win;
