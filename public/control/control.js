@@ -57,6 +57,7 @@ const currentPos = () => posAt(model, conn.serverNow(), total());
 
 function sendAll() {
   conn.send({ type: 'state', script, settings });
+  conn.send({ type: 'mac', voice: voiceOn });
   sendPlayback({ playing: model.playing, ease: 0 });
 }
 
@@ -78,6 +79,8 @@ conn
     el.textContent = s === 'open' ? 'Connected' : s === 'connecting' ? 'Connecting…' : 'Disconnected, retrying…';
   })
   .on('joined', (m) => {
+    // a new room code while the Mac prompter window is open: move the window to the new room
+    if (room && m.room !== room && macNative && macWindows > 0) macApi('POST', { action: 'open', room: m.room }).catch(() => {});
     room = m.room;
     $('room').value = room;
     scheduleSave();
@@ -90,6 +93,15 @@ conn
     $('displays').textContent = `${n} display${n === 1 ? '' : 's'}`;
     $('displays').className = 'pill ' + (n ? 'ok' : '');
     updatePreviewSize();
+    macWindows = m.macs || 0;
+    updateMacBtn();
+  })
+  .on('maccmd', (m) => {
+    // a button or key in the Mac prompter's own window
+    if (m.action === 'play') togglePlay();
+    else if (m.action === 'voice') setVoice(!voiceOn);
+    else if (m.action === 'speed') setWpm(wpm + m.value);
+    else if (m.action === 'seek') seekTo(m.value);
   })
   .on('layout', (m) => { layoutMsg = m; applyLayout(); })
   .on('scrub', (m) => {
@@ -132,9 +144,33 @@ const mac = new MacPrompter({
     onToggleVoice: () => setVoice(!voiceOn),
     onSpeed: (d) => setWpm(wpm + d),
     onSeek: (pos) => seekTo(pos),
-    onClosed: () => { $('macBtn').classList.remove('on'); $('macBtn').textContent = 'Open Mac prompter'; },
+    onClosed: () => updateMacBtn(),
   },
 });
+// On a Mac the app has its own small window for this (no title bar, top and centre, always on top). The server opens
+// it and it joins this room; "macWindows" is how many are connected. Other copies use Chrome's floating window.
+let macNative = false;
+let macWindows = 0;
+const macApi = (method, body) =>
+  fetch('/api/mac-helper', {
+    method,
+    headers: { 'X-Requested-With': 'teleprompter', 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  }).then(async (r) => {
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Request failed.');
+    return data;
+  });
+const macIsOpen = () => mac.isOpen || (macNative && macWindows > 0);
+function updateMacBtn() {
+  const open = macIsOpen();
+  $('macBtn').classList.toggle('on', open);
+  $('macBtn').textContent = open ? 'Close Mac prompter' : 'Open Mac prompter';
+  $('macHelp').textContent = macNative
+    ? 'Read the script in a small window at the top centre of the screen, right under the camera, for recording on this Mac. It stays on top of other apps and voice tracking follows you. Drag it to move it.'
+    : 'Read the script in a small window that stays on top of other apps, for recording on this Mac. It opens in the lower right: drag it under the camera. Voice tracking follows you.';
+}
+macApi('GET').then((r) => { macNative = !!r.available; updateMacBtn(); }).catch(() => {});
 
 // The preview is always the iPad's own resolution (reported by the display, remembered between
 // sessions) scaled to fit, so wrapping and proportions match what is on the glass.
@@ -430,11 +466,24 @@ $('play').addEventListener('click', togglePlay);
 // Mac prompter: opens a small window under the camera, with voice tracking on (that is how it is meant to be used)
 $('macBtn').addEventListener('click', async () => {
   setMenu(false);
-  if (mac.isOpen) { mac.close(); return; }
-  const ok = await mac.open();
-  if (!ok) { $('voiceMsg').textContent = 'Chrome blocked the small window. Allow pop-ups for this page, then try Mac prompter again.'; return; }
-  $('macBtn').classList.add('on');
-  $('macBtn').textContent = 'Close Mac prompter';
+  if (macIsOpen()) {
+    mac.close();
+    if (macNative && macWindows > 0) macApi('POST', { action: 'close', room }).catch(() => {});
+    return;
+  }
+  let opened = false;
+  if (macNative) {
+    try {
+      await macApi('POST', { action: 'open', room });
+      opened = true;
+    } catch { /* fall back to Chrome's floating window below */ }
+  }
+  if (!opened) {
+    // Chrome only opens its floating window straight from a click, so after a failed try it may refuse this one
+    opened = await mac.open();
+    if (!opened) { $('voiceMsg').textContent = macNative ? 'The Mac prompter window did not open. Press Open Mac prompter again.' : 'Chrome blocked the small window. Allow pop-ups for this page, then try Mac prompter again.'; return; }
+  }
+  updateMacBtn();
   mac.setVoice(voiceOn);
   if (!voiceOn) setVoice(true);
 });
@@ -577,6 +626,7 @@ function setVoice(on, message = '') {
   if (on === voiceOn) { $('voiceMsg').textContent = message; return; }
   voiceOn = on;
   mac.setVoice(on);
+  conn.send({ type: 'mac', voice: on });
   $('voiceOn').checked = on;
   $('voice').classList.toggle('off', !on);
   $('voiceMsg').textContent = message;

@@ -1,7 +1,7 @@
 /* The Mac prompter: a small always-on-top window for reading under the camera. One size of type, the line being
    read is bright and the lines around it are dimmed. */
 html, body { margin: 0; height: 100%; background: #0e0f12; overflow: hidden; }
-.mp { position: relative; width: 100%; height: 100%; font: 13px -apple-system, 'Helvetica Neue', Arial, sans-serif; color: #e8eaed; cursor: default; }
+.mp { position: relative; width: 100%; height: 100%; font: 13px -apple-system, 'Helvetica Neue', Arial, sans-serif; color: #e8eaed; cursor: default; -webkit-user-select: none; user-select: none; }
 .mp-stage { position: absolute; inset: 0; background: #0e0f12; }
 .mp-stage .tp-text { text-align: center; font-weight: 500; }
 .mp-stage .tp-text .aside { font-weight: 400; }
