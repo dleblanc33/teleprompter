@@ -132,7 +132,7 @@ const mac = new MacPrompter({
     onToggleVoice: () => setVoice(!voiceOn),
     onSpeed: (d) => setWpm(wpm + d),
     onSeek: (pos) => seekTo(pos),
-    onClosed: () => $('macBtn').classList.remove('on'),
+    onClosed: () => { $('macFloat').classList.remove('on'); $('macWindow').classList.remove('on'); },
   },
 });
 
@@ -298,7 +298,6 @@ function renderVersion() {
   const detail = document.createElement('div');
   detail.textContent = bits.join(' · ');
   $('version').replaceChildren(title, ...(bits.length ? [detail] : []));
-  $('menuBtn').textContent = `v${b.version} ▾`;
 }
 let qrIndex = 0; // which address the QR encodes (click an address to switch)
 function renderUrls() {
@@ -429,14 +428,17 @@ function jumpPara(dir) {
 
 $('play').addEventListener('click', togglePlay);
 // Mac prompter: opens a small window under the camera, with voice tracking on (that is how it is meant to be used)
-$('macBtn').addEventListener('click', async () => {
-  if (mac.isOpen) { mac.close(); return; }
-  const ok = await mac.open();
-  if (!ok) { $('voiceMsg').textContent = 'Chrome blocked the small window. Allow pop-ups for this page, then press Mac prompter again.'; return; }
-  $('macBtn').classList.add('on');
-  mac.setVoice(voiceOn);
-  if (!voiceOn) setVoice(true);
-});
+for (const [id, mode] of [['macFloat', 'float'], ['macWindow', 'window']]) {
+  $(id).addEventListener('click', async () => {
+    setMenu(false);
+    if (mac.isOpen) { mac.close(); return; }
+    const ok = await mac.open(mode);
+    if (!ok) { $('voiceMsg').textContent = 'Chrome blocked the small window. Allow pop-ups for this page, then try Mac prompter again.'; return; }
+    $(id).classList.add('on');
+    mac.setVoice(voiceOn);
+    if (!voiceOn) setVoice(true);
+  });
+}
 $('top').addEventListener('click', jumpTop);
 $('prevPara').addEventListener('click', () => jumpPara(-1));
 $('nextPara').addEventListener('click', () => jumpPara(1));
@@ -802,7 +804,7 @@ $('applyUpdate').addEventListener('click', async () => {
 const UPDATE_CACHE = 'tp.updateCheck';
 function markUpdate(available, latest) {
   $('menuBtn').classList.toggle('hasUpdate', !!available);
-  $('menuBtn').title = available ? `Update available${latest ? ` (version ${latest})` : ''}. Open this menu and press Check for updates.` : 'Version and updates';
+  $('menuBtn').title = available ? `Update available${latest ? ` (version ${latest})` : ''}. Open this menu and press Check for updates.` : 'Menu: Mac prompter, version and updates';
   if (available && !$('updateMsg').textContent) updMsg(`A new version${latest ? ` (${latest})` : ''} is available. Press Check for updates.`);
 }
 async function silentUpdateCheck() {
