@@ -15,35 +15,27 @@ func art(_ rect: NSRect) {
   let s = rect.width
   func P(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: rect.minX + x * s, y: rect.minY + y * s) }
 
-  // background
-  // palette: deep indigo background, purple glow, lavender text, yellow highlight
-  NSGradient(starting: rgb(0x2a2670), ending: rgb(0x100e30))!.draw(in: rect, angle: -90)
+  // background: ScreenCue's deep purple, a touch lighter at the top
+  NSGradient(starting: rgb(0x6a2bcb), ending: rgb(0x4f1ca3))!.draw(in: rect, angle: -90)
 
-  // soft glow behind the reading line
-  let glow = NSGradient(colors: [rgb(0x7c3aed, 0.0), rgb(0x7c3aed, 0.45), rgb(0x7c3aed, 0.0)])!
-  glow.draw(in: NSRect(x: rect.minX, y: rect.minY + 0.43 * s, width: s, height: 0.14 * s), angle: 90)
-
-  // lines of "script" text: the middle one is the line being read
-  let widths: [CGFloat] = [0.50, 0.62, 0.44, 0.60, 0.52, 0.64, 0.40]
-  let rows = widths.count
-  let x0: CGFloat = 0.24
-  let barH: CGFloat = 0.055
-  for i in 0..<rows {
-    let d = abs(i - rows / 2)
-    let y = 0.5 + CGFloat(rows / 2 - i) * 0.105 - barH / 2   // center row at the middle
-    let alpha: CGFloat = d == 0 ? 1.0 : (d == 1 ? 0.55 : (d == 2 ? 0.30 : 0.15))
-    let r = NSRect(x: rect.minX + x0 * s, y: rect.minY + y * s, width: widths[i] * s, height: barH * s)
-    let path = NSBezierPath(roundedRect: r, xRadius: barH * s / 2, yRadius: barH * s / 2)
-    (d == 0 ? rgb(0xfacc15) : rgb(0xf5f0ff, alpha)).setFill()
-    path.fill()
+  // three lines of "script": the middle one (white, heavier) is the line being read. Measured from the top.
+  let lines: [(y: CGFloat, h: CGFloat, w: CGFloat, color: NSColor)] = [
+    (0.22, 0.10, 0.44, rgb(0xa78bfa)),
+    (0.44, 0.13, 0.50, rgb(0xffffff)),
+    (0.69, 0.10, 0.38, rgb(0xa78bfa)),
+  ]
+  for l in lines {
+    let r = NSRect(x: rect.minX + 0.34 * s, y: rect.minY + (1 - l.y - l.h) * s, width: l.w * s, height: l.h * s)
+    l.color.setFill()
+    NSBezierPath(roundedRect: r, xRadius: l.h * s / 2, yRadius: l.h * s / 2).fill()
   }
 
-  // reading-line arrow
-  let cy: CGFloat = 0.5
+  // reading-line marker
+  let cy: CGFloat = 1 - 0.505
   let arrow = NSBezierPath()
-  arrow.move(to: P(0.085, cy + 0.052))
-  arrow.line(to: P(0.17, cy))
-  arrow.line(to: P(0.085, cy - 0.052))
+  arrow.move(to: P(0.14, cy + 0.105))
+  arrow.line(to: P(0.29, cy))
+  arrow.line(to: P(0.14, cy - 0.105))
   arrow.close()
   rgb(0xfacc15).setFill()
   arrow.fill()
