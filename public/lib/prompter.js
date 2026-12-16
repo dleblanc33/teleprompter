@@ -194,6 +194,10 @@ export class Prompter {
 
   /** Build the position -> y map: one knot per visual line, at the line's centre. */
   _measure() {
+    // The preview squeezes overflowing lines with a CSS transform (see _fitForcedLines). A transformed line becomes the
+    // offset parent of the words inside it, so offsetTop would be measured from that line and every knot would
+    // collapse to the same y. Always measure with the transforms removed, and re-apply them afterwards.
+    if (this.forced) for (const el of this.text.querySelectorAll('.ln')) el.style.transform = '';
     const xs = [];
     const ys = [];
     const starts = [];
