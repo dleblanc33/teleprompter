@@ -1,0 +1,31 @@
+Welcome to ScreenCue Prompter. This is a test script, and I am reading it out loud to check that everything works.
+
+[Pause here for two seconds. This bracketed line is dimmed, and voice tracking should skip it.]
+
+First, voice tracking. As I speak, the text should follow me, and the line I am reading should stay bright. If I slow down... the text... should slow down... with me. And if I speed up and read quickly, the text should keep up without jumping ahead.
+
+Now I will stop talking. The text should hold still until I start again.
+
+[Wait five seconds, then continue.]
+
+Next, colors. {yellow}This sentence should be yellow.{/} {cyan}This one is cyan,{/} {green}this one is green,{/} {orange}this one is orange,{/} and {pink}this one is pink.{/} {red}Red is for warnings,{/} {blue}blue is for a second speaker,{/} and {purple}purple is for anything else.{/} This sentence is back to plain white.
+
+{#ff8800}This line uses a custom color code,{/} and it should show as a deep orange.
+
+Now, going off script. I am about to say something that is not written here. When I come back, the prompter should find my place again.
+
+[Say two sentences of your own, then read the next line.]
+
+And we are back on the script, right where we left off.
+
+Here are some numbers and names, which are harder to recognize. The service starts at 9:30 on Sunday, December 20th. We expect 250 people, and parking is at 1400 Main Street. Please thank Maria, DeShawn, and Dr. Nguyen.
+
+This sentence repeats on purpose. This sentence repeats on purpose. The prompter should not skip ahead when it hears the same words twice.
+
+Now test the controls. Turn voice tracking off and press play. The text should scroll at a steady speed. Make it faster, then slower. Pause. Click a line higher up to jump back to it. Then press the arrow button to go back to the beginning of the script.
+
+Make the text bigger, then smaller. Drag the Solo Mode window somewhere else, then press the center button to snap it back under the camera.
+
+Last check. If the iPad is connected, it should show these same words at the same place, and nothing I did in the Mac window should have changed how the iPad looks.
+
+That is the end of the test. If the text is sitting on this line, everything followed me to the finish. Thanks for watching.

@@ -79,7 +79,7 @@ conn
     el.textContent = s === 'open' ? 'Connected' : s === 'connecting' ? 'Connecting…' : 'Disconnected, retrying…';
   })
   .on('joined', (m) => {
-    // a new room code while the Mac prompter window is open: move the window to the new room
+    // a new room code while the Solo Mode window is open: move the window to the new room
     if (room && m.room !== room && macNative && macWindows > 0) macApi('POST', { action: 'open', room: m.room }).catch(() => {});
     room = m.room;
     $('room').value = room;
@@ -97,7 +97,7 @@ conn
     updateMacBtn();
   })
   .on('maccmd', (m) => {
-    // a button or key in the Mac prompter's own window
+    // a button or key in the Solo Mode's own window
     if (m.action === 'play') togglePlay();
     else if (m.action === 'voice') setVoice(!voiceOn);
     else if (m.action === 'speed') setWpm(wpm + m.value);
@@ -134,7 +134,7 @@ prompter.setContent(parsed);
 prompter.setModel(model);
 prompter.start();
 
-// The Mac prompter: the same script and playback in a small window under the Mac's camera (see macprompter.js).
+// Solo Mode: the same script and playback in a small window under the computer's camera (see macprompter.js).
 const mac = new MacPrompter({
   clock,
   getContent: () => parsed,
@@ -166,12 +166,12 @@ function updateMacBtn() {
   const open = macIsOpen();
   $('macBtn').classList.toggle('on', open);
   $('macBtn').setAttribute('aria-pressed', String(open));
-  $('macBtn').setAttribute('aria-label', open ? 'Close Mac prompter' : 'Open Mac prompter');
+  $('macBtn').setAttribute('aria-label', open ? 'Close Solo Mode' : 'Open Solo Mode');
   $('macBtn').title = open
-    ? 'Close Mac prompter'
+    ? 'Close Solo Mode'
     : macNative
-      ? 'Open Mac prompter: the script in a small window at the top center of the screen, right under the camera, for recording on this Mac. It stays on top of other apps and voice tracking follows you.'
-      : 'Open Mac prompter: the script in a small window that stays on top of other apps, for recording on this Mac. It opens in the lower right: drag it under the camera. Voice tracking follows you.';
+      ? 'Solo Mode: puts a teleprompter underneath your camera for recording videos on your computer. It stays on top of other apps and voice tracking follows you.'
+      : 'Solo Mode: puts a teleprompter in a small window that stays on top of other apps, for recording videos on your computer. It opens in the lower right: drag it under your camera. Voice tracking follows you.';
 }
 macApi('GET').then((r) => { macNative = !!r.available; updateMacBtn(); }).catch(() => {});
 
@@ -447,7 +447,7 @@ function jumpTop() {
   manual();
   sendPlayback({ playing: false, pos: 0, ease: 450 });
 }
-/** Jump to a place in the script (a click on a line in the Mac prompter). Voice tracking carries on from there. */
+/** Jump to a place in the script (a click on a line in the Solo Mode). Voice tracking carries on from there. */
 function seekTo(pos) {
   cancelCountdown();
   if (voiceOn) {
@@ -466,7 +466,7 @@ function jumpPara(dir) {
 }
 
 $('play').addEventListener('click', togglePlay);
-// Mac prompter: opens a small window under the camera, with voice tracking on (that is how it is meant to be used)
+// Solo Mode: opens a small window under the camera, with voice tracking on (that is how it is meant to be used)
 $('macBtn').addEventListener('click', async () => {
   setMenu(false);
   if (macIsOpen()) {
@@ -484,7 +484,7 @@ $('macBtn').addEventListener('click', async () => {
   if (!opened) {
     // Chrome only opens its floating window straight from a click, so after a failed try it may refuse this one
     opened = await mac.open();
-    if (!opened) { $('voiceMsg').textContent = macNative ? 'The Mac prompter window did not open. Press Open Mac prompter again.' : 'Chrome blocked the small window. Allow pop-ups for this page, then try Mac prompter again.'; return; }
+    if (!opened) { $('voiceMsg').textContent = macNative ? 'The Solo Mode window did not open. Press the Solo Mode button again.' : 'Chrome blocked the small window. Allow pop-ups for this page, then try Solo Mode again.'; return; }
   }
   updateMacBtn();
   mac.setVoice(voiceOn);
@@ -856,7 +856,7 @@ $('applyUpdate').addEventListener('click', async () => {
 const UPDATE_CACHE = 'tp.updateCheck';
 function markUpdate(available, latest) {
   $('menuBtn').classList.toggle('hasUpdate', !!available);
-  $('menuBtn').title = available ? `Update available${latest ? ` (version ${latest})` : ''}. Open this menu and press Check for updates.` : 'Menu: Mac prompter, version and updates';
+  $('menuBtn').title = available ? `Update available${latest ? ` (version ${latest})` : ''}. Open this menu and press Check for updates.` : 'Menu: Solo Mode, version and updates';
   if (available && !$('updateMsg').textContent) updMsg(`A new version${latest ? ` (${latest})` : ''} is available. Press Check for updates.`);
 }
 async function silentUpdateCheck() {

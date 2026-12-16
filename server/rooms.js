@@ -58,7 +58,7 @@ export class RoomManager {
   _presence(room) {
     const displays = [];
     let controllers = 0;
-    let macs = 0; // Mac prompter windows (the small native window under the Mac's camera)
+    let macs = 0; // Solo Mode windows (the small native window under the Mac's camera)
     for (const c of room.clients) {
       if (c.role === 'display') displays.push({ id: c.id, w: c.info?.w ?? null, h: c.info?.h ?? null });
       else if (c.role === 'mac') macs++;
@@ -78,7 +78,7 @@ export class RoomManager {
     room.lastActive = this.now();
 
     if (client.role === 'mac') {
-      // The Mac prompter window only shows the script. Its buttons and keys ask the controller to act.
+      // The Solo Mode window only shows the script. Its buttons and keys ask the controller to act.
       if (msg.type === 'cmd' && MAC_ACTIONS.includes(msg.action)) {
         const out = { type: 'maccmd', action: msg.action };
         if (msg.action === 'speed') out.value = finite(msg.value, -100, 100, 0);
@@ -149,7 +149,7 @@ export class RoomManager {
         break;
       }
       case 'mac': {
-        // What the Mac prompter window needs to know from the controller (is voice tracking on).
+        // What the Solo Mode window needs to know from the controller (is voice tracking on).
         room.mac = { type: 'mac', voice: !!msg.voice };
         for (const c of room.clients) if (c.role === 'mac') c.send(room.mac);
         break;
@@ -202,7 +202,7 @@ export class RoomManager {
     return n;
   }
 
-  /** Ask Mac prompter windows to close: the ones in one room, or (no code) every one. Returns how many were asked. */
+  /** Ask Solo Mode windows to close: the ones in one room, or (no code) every one. Returns how many were asked. */
   quitMacs(code = null) {
     let n = 0;
     for (const r of this.rooms.values()) {
@@ -212,7 +212,7 @@ export class RoomManager {
     return n;
   }
 
-  /** How many Mac prompter windows are connected to a room. */
+  /** How many Solo Mode windows are connected to a room. */
   macCount(code) {
     let n = 0;
     for (const c of this.rooms.get(code)?.clients ?? []) if (c.role === 'mac') n++;

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the Mac prompter's native window ("ScreenCue Mac Prompter.app") from native/MacPrompter.swift.
+# Builds the Solo Mode's native window ("ScreenCue Mac Prompter.app") from native/MacPrompter.swift.
 # Usage: bash scripts/build-helper.sh [folder]     (default folder: helper, next to the server)
 # Needs the Swift compiler (Xcode or the Command Line Tools). Without it nothing is built and the controller
 # falls back to Chrome's floating window.
