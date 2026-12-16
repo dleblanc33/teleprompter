@@ -36,7 +36,7 @@ const loadSaved = () => {
 
 /** The settings the little window reads with: one size of type, the reading line in the middle, the line read is clear. */
 export function macSettings(fontSize) {
-  return sanitizeSettings({ fontSize, lineHeight: 1.4, margin: 5, readLine: 0.5, mirror: false, flip: false, marker: false, dimOpacity: 0.6 }, DEFAULT_SETTINGS);
+  return sanitizeSettings({ fontSize, lineHeight: 1.4, margin: 5, readLine: 0.5, mirror: false, flip: false, marker: false, dimOpacity: 0.45 }, DEFAULT_SETTINGS);
 }
 
 /** The script, the dimming and the fading controls, drawn into a window's document. */
