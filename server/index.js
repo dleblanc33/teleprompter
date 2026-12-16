@@ -8,6 +8,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import { RoomManager, normalizeRoom } from './rooms.js';
 import { ScriptLibrary, cleanName, cleanFolder, defaultDataDir, migrateLegacyData, MAX_TEXT } from './library.js';
+import { parseDocId, fetchDocScript, DocError } from './gdocs.js';
 import { checkUpdates, checkRelease, applyRelease, installContext, isCheckout, applyUpdate, isLoopback, isLocalControlRequest } from './update.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -110,7 +111,8 @@ function readJson(req, limit = 700_000) {
   });
 }
 
-export function createApp({ publicUrls = () => ({}), library = null, dataDir = null } = {}) {
+export function createApp({ publicUrls = () => ({}), library = null, dataDir = null, gdocFetch = fetchDocScript } = {}) {
+  const gdocLast = new Map(); // script id -> when its Google Doc was last fetched (to stay polite)
   const rooms = new RoomManager();
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 });
 
@@ -232,6 +234,50 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
         if (u.pathname === '/api/import' && req.method === 'POST') return json(200, library.importBundle(await readJson(req, 40_000_000)));
         return json(405, { error: 'Method not allowed.' });
       })().catch((e) => json(e.status || 500, { error: e.message || 'Server error.' }));
+      return;
+    }
+    if (u.pathname.startsWith('/api/gdoc/')) {
+      // Scripts linked to a Google Doc shared as "Anyone with the link can view". Only the doc's id goes to Google.
+      const json = (code, obj) => send(code, JSON.stringify(obj), TYPES['.json']);
+      if (!isLocalControlRequest(req, ['POST'])) return json(403, { error: 'Only the controller on this computer can do that.' });
+      if (!library) return json(503, { error: 'Script library unavailable.' });
+      const action = u.pathname.slice('/api/gdoc/'.length);
+      (async () => {
+        const b = await readJson(req, 20_000);
+        const doc = async (url) => {
+          const docId = parseDocId(url);
+          if (!docId) throw new DocError('bad-link', 'That is not a Google Docs link. Open the document in Google Docs and copy the address from the browser.');
+          return { docId, ...(await gdocFetch(docId)) };
+        };
+        if (action === 'new') {
+          const folder = cleanFolder(b.folder ?? '');
+          if (folder === null) return json(400, { error: 'That folder name is not valid.' });
+          const d = await doc(b.url);
+          const made = library.create({ name: cleanName(d.title) || 'Google Doc', text: '', folder });
+          return json(201, { ...library.applyDocText(made.id, d.text, { docId: d.docId, url: b.url }) });
+        }
+        if (action === 'link') {
+          if (!library.get(b.id)) return json(404, { error: 'Script not found.' });
+          const d = await doc(b.url);
+          return json(200, library.applyDocText(b.id, d.text, { docId: d.docId, url: b.url }));
+        }
+        if (action === 'unlink') return library.unlinkDoc(b.id) ? json(200, { ok: true }) : json(404, { error: 'Script not found.' });
+        if (action === 'sync') {
+          const rec = library.get(b.id);
+          if (!rec) return json(404, { error: 'Script not found.' });
+          if (!rec.source || rec.source.type !== 'gdoc') return json(400, { error: 'This script is not linked to a Google Doc.' });
+          const last = gdocLast.get(b.id);
+          if (last && Date.now() - last < 8000) return json(200, { changed: false, throttled: true, source: rec.source });
+          gdocLast.set(b.id, Date.now());
+          const d = await gdocFetch(rec.source.docId);
+          const r = library.applyDocText(b.id, d.text, { docId: rec.source.docId, url: rec.source.url });
+          return json(200, r.changed ? r : { changed: false, source: r.record.source });
+        }
+        return json(404, { error: 'Not found.' });
+      })().catch((e) => {
+        const status = e instanceof DocError ? (e.code === 'bad-link' ? 400 : e.code === 'network' ? 502 : 422) : e.status || 500;
+        json(status, { error: e.message || 'Server error.', code: e.code });
+      });
       return;
     }
     if (u.pathname === '/api/open-mic-settings') {
@@ -374,9 +420,9 @@ export function readCerts(dataDir = defaultDataDir()) {
 }
 
 /** Start HTTP (and HTTPS when certs exist). Resolves with listening info. */
-export async function startServers({ port = 3000, httpsPort = 3443, host = '0.0.0.0', dataDir = defaultDataDir(), certs = readCerts(dataDir) } = {}) {
+export async function startServers({ port = 3000, httpsPort = 3443, host = '0.0.0.0', dataDir = defaultDataDir(), certs = readCerts(dataDir), gdocFetch } = {}) {
   const urls = {};
-  const app = createApp({ publicUrls: () => urls, library: new ScriptLibrary(dataDir), dataDir });
+  const app = createApp({ publicUrls: () => urls, library: new ScriptLibrary(dataDir), dataDir, ...(gdocFetch ? { gdocFetch } : {}) });
   const servers = [];
   const listen = (srv, p) =>
     new Promise((resolve, reject) => {

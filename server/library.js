@@ -193,7 +193,7 @@ export class ScriptLibrary {
       if (!f.endsWith('.json')) continue;
       try {
         const r = JSON.parse(fs.readFileSync(path.join(this.dir, f), 'utf8'));
-        if (ID_RE.test(r.id)) out.push({ id: r.id, name: r.name, updated: r.updated, words: countWords(r.text || ''), folder: cleanFolder(r.folder) || '' });
+        if (ID_RE.test(r.id)) out.push({ id: r.id, name: r.name, updated: r.updated, words: countWords(r.text || ''), folder: cleanFolder(r.folder) || '', linked: !!(r.source && r.source.type === 'gdoc'), syncedAt: r.source?.synced || null });
       } catch { /* skip unreadable files */ }
     }
     return out.sort((a, b) => b.updated - a.updated);
@@ -219,7 +219,7 @@ export class ScriptLibrary {
     const old = this.get(id);
     if (!old) return null;
     const rec = { ...old, name, text, folder: folder === undefined ? cleanFolder(old.folder) || '' : cleanFolder(folder) || '', updated: Date.now() };
-    if (typeof old.text === 'string' && old.text !== text) rec.history = pruneHistory([{ at: old.updated, name: old.name, text: old.text }, ...(old.history || [])]);
+    if (typeof old.text === 'string' && old.text && old.text !== text) rec.history = pruneHistory([{ at: old.updated, name: old.name, text: old.text }, ...(old.history || [])]);
     this._write(rec);
     return rec;
   }
@@ -244,7 +244,7 @@ export class ScriptLibrary {
       formatVersion: 1,
       exported: new Date().toISOString(),
       folders: this.folders(),
-      scripts: this._records().map((r) => ({ id: r.id, name: r.name, text: r.text, folder: cleanFolder(r.folder) || '', created: r.created, updated: r.updated, history: (r.history || []).slice(0, MAX_HISTORY) })),
+      scripts: this._records().map((r) => ({ id: r.id, name: r.name, text: r.text, folder: cleanFolder(r.folder) || '', created: r.created, updated: r.updated, history: (r.history || []).slice(0, MAX_HISTORY), ...(r.source ? { source: r.source } : {}) })),
     };
   }
 
@@ -271,9 +271,10 @@ export class ScriptLibrary {
         .filter((h) => h && typeof h.text === 'string' && h.text.length <= MAX_TEXT)
         .slice(0, MAX_HISTORY)
         .map((h) => ({ at: num(h.at, Date.now()), name: cleanName(h.name) || name, text: h.text }));
+      const src = s.source && s.source.type === 'gdoc' && /^[A-Za-z0-9_-]{25,}$/.test(String(s.source.docId || '')) ? { type: 'gdoc', docId: s.source.docId, url: String(s.source.url || '').slice(0, 500), synced: num(s.source.synced, Date.now()), changed: num(s.source.changed, Date.now()) } : null;
       const clash = same || (ID_RE.test(s.id) && existing.has(s.id));
       const id = ID_RE.test(s.id) && !clash ? s.id : crypto.randomUUID();
-      const rec = { id, name: clash ? cleanName(`${name} (imported)`) || name : name, text: s.text, folder, created: num(s.created, Date.now()), updated: num(s.updated, Date.now()), ...(history.length ? { history: pruneHistory(history) } : {}) };
+      const rec = { id, name: clash ? cleanName(`${name} (imported)`) || name : name, text: s.text, folder, created: num(s.created, Date.now()), updated: num(s.updated, Date.now()), ...(history.length ? { history: pruneHistory(history) } : {}), ...(src && !clash ? { source: src } : {}) };
       this._write(rec);
       existing.set(id, rec);
       clash ? count.copies++ : count.added++;
@@ -307,6 +308,32 @@ export class ScriptLibrary {
       out.push({ id: r.id, name: r.name, folder: cleanFolder(r.folder) || '', updated: r.updated, words: countWords(text), nameHit, snippet });
     }
     return out.sort((a, b) => Number(b.nameHit) - Number(a.nameHit) || b.updated - a.updated);
+  }
+
+  /**
+   * Make a script's text the text of its Google Doc, and remember the link. A changed text goes through update(),
+   * so the text it replaces is kept in the script's history. Returns { record, changed }.
+   */
+  applyDocText(id, text, { docId, url }) {
+    const old = this.get(id);
+    if (!old) return null;
+    if (typeof text !== 'string' || text.length > MAX_TEXT) throw Object.assign(new Error('That document is too large to use as a script.'), { status: 413 });
+    const changed = old.text !== text;
+    const now = Date.now();
+    const source = { type: 'gdoc', docId, url: String(url || '').slice(0, 500), synced: now, changed: changed ? now : old.source?.changed || now };
+    let rec = changed ? this.update(id, { name: old.name, text }) : old;
+    rec = { ...rec, source };
+    this._write(rec);
+    return { record: rec, changed };
+  }
+
+  unlinkDoc(id) {
+    const old = this.get(id);
+    if (!old) return false;
+    if (!old.source) return true;
+    const { source, ...rest } = old;
+    this._write(rest);
+    return true;
   }
 
   /** Rename and/or move a script without touching its text (or its "updated" time). */

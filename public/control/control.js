@@ -26,6 +26,7 @@ const saved = (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {
 let script = typeof saved.script === 'string' ? saved.script : SAMPLE;
 let curId = saved.curId || null; // saved-script library: which script is loaded, and a hash of it as saved
 let curName = saved.curName || '';
+let curSource = saved.curSource || null; // { docId, url, synced } while the open script is linked to a Google Doc
 let voiceLead = Number.isFinite(Number(saved.voiceLead)) && saved.voiceLead !== undefined ? clamp(Number(saved.voiceLead), 0, 10) : 3; // words the text runs ahead of the voice
 let savedHash = saved.savedHash || null;
 let settings = sanitizeSettings(saved.settings, DEFAULT_SETTINGS);
@@ -167,7 +168,7 @@ function scheduleSave() {
 }
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ script, settings, wpm, room, countdown: countdownSecs, pos: currentPos(), curId, curName, savedHash, voiceLead }));
+    localStorage.setItem(STORE, JSON.stringify({ script, settings, wpm, room, countdown: countdownSecs, pos: currentPos(), curId, curName, curSource, savedHash, voiceLead }));
   } catch { /* quota or private mode */ }
 }
 window.addEventListener('beforeunload', save);
@@ -636,6 +637,7 @@ function tick() {
         : 'The iPad has not reported its layout, so the preview may wrap differently. Refresh the iPad page to load the latest version.';
     }
   }
+  docTick();
   if (model.playing && pos >= n - 0.01) sendPlayback({ playing: false, pos: n }); // end of script
   if (voiceOn) renderWhere(wordForToken(parsed, voice.tracker.pos));
 }
@@ -892,6 +894,7 @@ function updateScriptName() {
   if (renamingName) return; // do not replace the box while it is being edited
   const el = $('scriptName');
   $('historyBtn').hidden = !curId; // earlier versions exist only for a saved script
+  renderDocChip();
   el.replaceChildren();
   el.append(curId ? curName : 'Untitled');
   if (isDirty()) {
@@ -1106,7 +1109,7 @@ function renderSearch() {
     more.className = 'more';
     more.textContent = '⋯';
     more.setAttribute('aria-label', `Options for ${it.name}`);
-    more.addEventListener('click', (e) => { e.stopPropagation(); showRowMenu(more, [['Rename', () => renameScript(it)], ['History…', () => openHistory(it.id, it.name)], ['Move to…', () => moveScript(it)], ['Delete', () => deleteScript(it), true]]); });
+    more.addEventListener('click', (e) => { e.stopPropagation(); showRowMenu(more, [['Rename', () => renameScript(it)], ['History…', () => openHistory(it.id, it.name)], ...docMenu(it), ['Move to…', () => moveScript(it)], ['Delete', () => deleteScript(it), true]]); });
     r.append(info, more);
     r.addEventListener('click', () => openScript(it.id));
     r.addEventListener('keydown', (e) => { if (e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openScript(it.id); } });
@@ -1203,9 +1206,10 @@ function renderLibrary() {
     ], `Open the folder “${baseOf(f)}”. Drop a script here to move it in.`, { kind: 'folder', path: f, name: baseOf(f) }, f);
   }
   for (const it of scripts) {
-    row('script' + (it.id === curId ? ' cur' : ''), ICON.file, it.name, `${it.words} words · ${new Date(it.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`, () => openScript(it.id), [
+    row('script' + (it.id === curId ? ' cur' : ''), ICON.file, it.name, `${it.words} words · ${new Date(it.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${it.linked ? ' · Google Doc' : ''}`, () => openScript(it.id), [
       ['Rename', () => renameScript(it)],
       ['History…', () => openHistory(it.id, it.name)],
+      ...docMenu(it),
       ['Move to…', () => moveScript(it)],
       ['Delete', () => deleteScript(it), true],
     ], `Open “${it.name}”. Drag it onto a folder to move it.`, { kind: 'script', id: it.id, folder: it.folder || '', name: it.name });
@@ -1250,6 +1254,7 @@ async function persistScript(name, asNew) {
   const r = curId && !asNew ? await libApi('PUT', `/api/scripts/${curId}`, body) : await libApi('POST', '/api/scripts', body);
   curId = r.id;
   curName = r.name;
+  curSource = r.source || null;
   savedHash = hashText(r.text);
   updateScriptName();
   scheduleSave();
@@ -1307,6 +1312,7 @@ function loadIntoEditor(r) {
   setEditorText(r ? r.text : '');
   curId = r ? r.id : null;
   curName = r ? r.name : '';
+  curSource = (r && r.source) || null;
   savedHash = r ? hashText(r.text) : null;
   manual();
   cancelCountdown();
@@ -1327,6 +1333,7 @@ async function openScript(id) {
   try {
     loadIntoEditor(await libApi('GET', `/api/scripts/${id}`));
     closeLibrary();
+    if (curSource) setTimeout(() => syncDoc(), 300); // a linked script checks its Google Doc as soon as it opens
   } catch (e) {
     libMsg(e.message, true);
   }
@@ -1462,6 +1469,141 @@ $('libImportFile').addEventListener('change', async (e) => {
     refreshLibrary();
   } catch (err) { libMsg(err.message, true); }
 });
+
+// ---- Google Docs: a script that follows a doc shared as "Anyone with the link can view" ------------------
+const docLink = (src) => src.url || `https://docs.google.com/document/d/${src.docId}/edit`;
+const clockText = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+let docNote = ''; // a one-off status line ("checking…", an error) shown on the chip instead of the sync time
+let docWarn = false;
+let docPending = null; // newer doc text waiting for the script to be paused
+let docAsked = ''; // the doc text we already asked about while there were unsaved edits
+let docBusy = false;
+function renderDocChip() {
+  const chip = $('docChip');
+  const btn = $('docSync');
+  chip.hidden = !curSource;
+  btn.hidden = !curSource;
+  if (!curSource) return;
+  chip.href = docLink(curSource);
+  chip.textContent = docNote || `Google Doc · synced ${clockText(curSource.synced)}`;
+  chip.classList.toggle('warn', docWarn);
+  chip.title = 'This script follows a Google Doc; click to open the doc. When the doc changes, the script updates (and the old text is kept in History). Edits made here are replaced the next time the doc changes.';
+}
+function setDocNote(text = '', warn = false) {
+  docNote = text;
+  docWarn = warn;
+  renderDocChip();
+}
+/** Put a doc's text into the open script (it is the saved text, so nothing shows as unsaved). */
+function applyDocRecord(rec) {
+  docPending = null;
+  docAsked = '';
+  setEditorText(rec.text);
+  savedHash = hashText(rec.text);
+  curName = rec.name;
+  curSource = rec.source || curSource;
+  onScriptChanged();
+  setDocNote();
+  scheduleSave();
+}
+async function handleDocChange(rec) {
+  if (rec.id !== curId) return;
+  if (isDirty()) {
+    if (docAsked === rec.text) return setDocNote('Doc changed; your edits here are kept', true);
+    docAsked = rec.text;
+    const use = await confirmDialog({
+      title: 'The Google Doc changed',
+      message: 'The doc has new text, but this script has edits that are not saved. Use the doc’s version (your edits stay in History only if you saved them), or keep your edits?',
+      okText: 'Use the doc’s version',
+      cancelText: 'Keep my edits',
+      danger: true,
+    });
+    if (rec.id !== curId) return;
+    if (use) return applyDocRecord(rec);
+    return setDocNote('Doc changed; your edits here are kept', true);
+  }
+  if (model.playing || voiceOn || cd) {
+    docPending = rec; // never change the words under a speaker who is reading
+    return setDocNote('Doc updated · applies when you pause');
+  }
+  applyDocRecord(rec);
+}
+async function syncDoc({ manual = false } = {}) {
+  if (!curId || !curSource || docBusy) return;
+  const id = curId;
+  docBusy = true;
+  if (manual) setDocNote('Checking the Google Doc…');
+  try {
+    const r = await libApi('POST', '/api/gdoc/sync', { id });
+    if (id !== curId) return;
+    if (r.changed) await handleDocChange(r.record);
+    else {
+      if (r.source) curSource = r.source;
+      if (!docPending && !(docWarn && !manual)) setDocNote();
+    }
+  } catch (e) {
+    if (id === curId) setDocNote(manual ? e.message : 'Could not reach the Google Doc', true);
+  } finally {
+    docBusy = false;
+  }
+}
+$('docSync').addEventListener('click', () => syncDoc({ manual: true }));
+setInterval(() => { if (document.visibilityState === 'visible') syncDoc(); }, 45_000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncDoc(); });
+// called from the 150 ms tick: apply a waiting doc change once the script is paused
+function docTick() {
+  if (docPending && docPending.id === curId && !model.playing && !voiceOn && !cd && !isDirty()) applyDocRecord(docPending);
+}
+
+if (curSource) setTimeout(() => syncDoc(), 1500); // a linked script open from last time checks its doc on start
+
+const DOC_HELP = 'Paste the document’s link. In Google Docs, choose Share and set General access to “Anyone with the link” (Viewer), so this app can read it.';
+async function askDocUrl(title, extra = '') {
+  const r = await askDialog({ title, message: `${DOC_HELP}${extra ? ' ' + extra : ''}`, input: { placeholder: 'https://docs.google.com/document/d/…' }, okText: 'Continue' });
+  return r.button === 'ok' ? (r.value || '').trim() : null;
+}
+async function newFromDoc() {
+  const url = await askDocUrl('New script from a Google Doc', 'It is saved in the folder you are viewing, and follows the doc from then on.');
+  if (!url) return;
+  if (!(await resolveUnsaved('Save and continue'))) return;
+  libMsg('Reading the Google Doc…');
+  try {
+    const r = await libApi('POST', '/api/gdoc/new', { url, folder: libFolder });
+    loadIntoEditor(r.record);
+    closeLibrary();
+  } catch (e) { libMsg(e.message, true); }
+}
+$('libDoc').addEventListener('click', newFromDoc);
+async function linkToDoc(it) {
+  const url = await askDocUrl(`Link “${it.name}” to a Google Doc`, 'Linking replaces this script’s text with the doc’s; the current text stays in History.');
+  if (!url) return;
+  if (it.id === curId && !(await resolveUnsaved('Save, then link'))) return;
+  libMsg('Reading the Google Doc…');
+  try {
+    const r = await libApi('POST', '/api/gdoc/link', { id: it.id, url });
+    if (it.id === curId) { curSource = r.record.source; applyDocRecord(r.record); }
+    libMsg(`Linked. “${it.name}” now follows the Google Doc.`);
+    refreshLibrary();
+  } catch (e) { libMsg(e.message, true); }
+}
+async function unlinkDoc(it) {
+  try {
+    await libApi('POST', '/api/gdoc/unlink', { id: it.id });
+    if (it.id === curId) { curSource = null; docPending = null; setDocNote(); }
+    libMsg(`“${it.name}” no longer follows its Google Doc. The text stays as it is.`);
+    refreshLibrary();
+  } catch (e) { libMsg(e.message, true); }
+}
+async function syncRow(it) {
+  libMsg('Checking the Google Doc…');
+  try {
+    const r = await libApi('POST', '/api/gdoc/sync', { id: it.id });
+    if (r.changed && it.id === curId) await handleDocChange(r.record);
+    libMsg(r.changed ? `Updated “${it.name}” from its Google Doc.` : `“${it.name}” is already up to date.`);
+    refreshLibrary();
+  } catch (e) { libMsg(e.message, true); }
+}
+const docMenu = (it) => (it.linked ? [['Sync now', () => syncRow(it)], ['Unlink from Google Doc', () => unlinkDoc(it)]] : [['Link to Google Doc…', () => linkToDoc(it)]]);
 
 // ---- earlier versions of a script ---------------------------------------------------------------
 const whenText = (t) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
