@@ -1,7 +1,8 @@
 :root { color-scheme: dark; --bg:#15171a; --panel:#1e2125; --line:#33383f; --text:#e8eaed; --muted:#9aa0a6; --accent:#7c3aed; --accent-hi:#8b5cf6; --accent-text:#c4b5fd; --yellow:#facc15; --ink:#1a1530; --good:#3ecf8e; --warn:#f5a524; --bad:#f0524f; }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-header { display:flex; align-items:center; gap:10px; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
+header { display:flex; align-items:center; gap:10px; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
+header button, header .pill { white-space:nowrap; }
 h1 { white-space:nowrap; font-size:16px; margin:0 8px 0 0; }
 h2, h3 { margin:0; font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
 .spacer { flex:1; }
@@ -216,4 +217,5 @@ input[type=checkbox] { accent-color:var(--accent); }
 
 #wordCount { white-space:nowrap; }
 
+#macBtn.on { border-color:var(--accent-hi); color:var(--accent-text); }
 #version .verTitle { color:var(--text); font-size:14px; font-weight:600; margin-bottom:1px; }

@@ -5,6 +5,7 @@ import { posAt, clamp } from '/shared/timing.js';
 import { DEFAULT_SETTINGS, DEFAULT_WPM, sanitizeSettings } from '/shared/settings.js';
 import { VoiceFollower } from './voice.js';
 import { RichEditor } from './richeditor.js';
+import { MacPrompter } from './macprompter.js';
 import { VoiceMotion } from '/shared/voicemotion.js';
 import qrcode from '/lib/vendor/qrcode.js';
 
@@ -64,6 +65,7 @@ function sendPlayback({ playing = model.playing, pos = currentPos(), ease, pace 
   // optimistic local model so the UI/preview react instantly; the echo from the server replaces it
   model = { playing, wpm: w, pos: clamp(pos, 0, total()), t: conn.serverNow(), ease };
   prompter.setModel(model);
+  mac.setModel(model);
   conn.send({ type: 'playback', playing, wpm: w, pos: model.pos, ease });
   updateTransportUI();
   scheduleSave();
@@ -101,6 +103,7 @@ conn
   .on('playback', (m) => {
     model = { playing: m.playing, wpm: m.wpm, pos: m.pos, t: m.t, ease: m.ease };
     prompter.setModel(model);
+    mac.setModel(model);
     updateTransportUI();
   });
 
@@ -118,6 +121,20 @@ prompter.setSettings(settings);
 prompter.setContent(parsed);
 prompter.setModel(model);
 prompter.start();
+
+// The Mac prompter: the same script and playback in a small window under the Mac's camera (see macprompter.js).
+const mac = new MacPrompter({
+  clock,
+  getContent: () => parsed,
+  getModel: () => model,
+  hooks: {
+    onTogglePlay: () => togglePlay(),
+    onToggleVoice: () => setVoice(!voiceOn),
+    onSpeed: (d) => setWpm(wpm + d),
+    onSeek: (pos) => seekTo(pos),
+    onClosed: () => $('macBtn').classList.remove('on'),
+  },
+});
 
 // The preview is always the iPad's own resolution (reported by the display, remembered between
 // sessions) scaled to fit, so wrapping and proportions match what is on the glass.
@@ -226,6 +243,7 @@ function onScriptChanged() {
   script = scriptEl.value;
   parsed = parseScript(script);
   prompter.setContent(parsed);
+  mac.setContent(parsed);
   voice.setScript(parsed.tokens.map((t) => t.norm));
   $('wordCount').textContent = `${total()} words`;
   conn.send({ type: 'state', script });
@@ -338,6 +356,7 @@ function cancelCountdown() {
   cd = null;
   $('countOverlay').textContent = '';
   prompter.setCountdown(null);
+  mac.setCountdown(null);
   conn.send({ type: 'countdown', n: null });
 }
 function startCountdown(n) {
@@ -347,6 +366,7 @@ function startCountdown(n) {
     if (left > 0) {
       conn.send({ type: 'countdown', n: left });
       prompter.setCountdown(left);
+      mac.setCountdown(left);
       $('countOverlay').textContent = left;
       left--;
       cd = setTimeout(tick, 1000);
@@ -354,6 +374,7 @@ function startCountdown(n) {
       cd = null;
       $('countOverlay').textContent = '';
       prompter.setCountdown(null);
+      mac.setCountdown(null);
       conn.send({ type: 'countdown', n: null });
       sendPlayback({ playing: true });
     }
@@ -399,12 +420,34 @@ function jumpTop() {
   manual();
   sendPlayback({ playing: false, pos: 0, ease: 450 });
 }
+/** Jump to a place in the script (a click on a line in the Mac prompter). Voice tracking carries on from there. */
+function seekTo(pos) {
+  cancelCountdown();
+  if (voiceOn) {
+    voice.reset(tokenIndexForWord(parsed, Math.floor(pos)));
+    motion.reset();
+    motion.baseWpm = wpm;
+    sendPlayback({ playing: false, pos, ease: 450 });
+    return;
+  }
+  manual();
+  sendPlayback({ pos, ease: 450 });
+}
 function jumpPara(dir) {
   manual();
   sendPlayback({ pos: paragraphJump(parsed, currentPos(), dir, (w) => prompter.lineMidAt(w)), ease: 450 });
 }
 
 $('play').addEventListener('click', togglePlay);
+// Mac prompter: opens a small window under the camera, with voice tracking on (that is how it is meant to be used)
+$('macBtn').addEventListener('click', async () => {
+  if (mac.isOpen) { mac.close(); return; }
+  const ok = await mac.open();
+  if (!ok) { $('voiceMsg').textContent = 'Chrome blocked the small window. Allow pop-ups for this page, then press Mac prompter again.'; return; }
+  $('macBtn').classList.add('on');
+  mac.setVoice(voiceOn);
+  if (!voiceOn) setVoice(true);
+});
 $('top').addEventListener('click', jumpTop);
 $('prevPara').addEventListener('click', () => jumpPara(-1));
 $('nextPara').addEventListener('click', () => jumpPara(1));
@@ -543,6 +586,7 @@ function setVoice(on, message = '') {
   }
   if (on === voiceOn) { $('voiceMsg').textContent = message; return; }
   voiceOn = on;
+  mac.setVoice(on);
   $('voiceOn').checked = on;
   $('voice').classList.toggle('off', !on);
   $('voiceMsg').textContent = message;
@@ -572,7 +616,7 @@ $('voiceOn').addEventListener('change', (e) => setVoice(e.target.checked));
 setInterval(() => {
   if (voiceOn && model.playing && motion.isStale(Date.now())) sendPlayback({ playing: false, pos: currentPos(), ease: 300 });
 }, 200);
-window.__tp = { voice }; // debugging handle
+window.__tp = { voice, mac }; // debugging handle
 $('voice').classList.add('off');
 
 const STATUS = {

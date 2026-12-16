@@ -8,10 +8,15 @@ export class Prompter {
   /**
    * @param {HTMLElement} root  element to render into (gets class tp-root)
    * @param {{serverNow:()=>number}} clock
-   * @param {{ignoreFlip?:boolean}} opts ignoreFlip: never mirror/flip (controller preview stays readable)
+   * @param {{ignoreFlip?:boolean, win?:Window, dim?:{band:number,ramp:number}}} opts ignoreFlip: never mirror/flip
+   *   (controller preview stays readable); win: the window the root lives in, when it is not this one (a floating
+   *   window has its own animation frames and observers); dim: the clear band and the fade ramp around the reading
+   *   line, in line heights (the default keeps about one line clear each way)
    */
-  constructor(root, clock, { ignoreFlip = false } = {}) {
+  constructor(root, clock, { ignoreFlip = false, win = window, dim = { band: 0.9, ramp: 2.2 } } = {}) {
     this.ignoreFlip = ignoreFlip;
+    this.win = win;
+    this.dimShape = dim;
     this.root = root;
     this.clock = clock;
     root.classList.add('tp-root');
@@ -41,11 +46,11 @@ export class Prompter {
     this._sentLayout = '';
 
     this._applySettings();
-    if (typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(() => this.resize()).observe(root);
+    if (typeof win.ResizeObserver !== 'undefined') {
+      new win.ResizeObserver(() => this.resize()).observe(root);
     }
-    window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
-    document.fonts?.ready?.then(() => this._measure());
+    win.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
+    win.document.fonts?.ready?.then(() => this._measure());
   }
 
   get total() {
@@ -123,9 +128,9 @@ export class Prompter {
       this._lastFrame = ts;
       this.cur = follow(this.cur, this.model, this.clock.serverNow(), dt, this.total);
       this._paint();
-      requestAnimationFrame(frame);
+      this.win.requestAnimationFrame(frame);
     };
-    requestAnimationFrame(frame);
+    this.win.requestAnimationFrame(frame);
   }
 
   stop() {
@@ -150,8 +155,8 @@ export class Prompter {
     // way) and a soft ramp, so the eyes are drawn to the line being read. Inside .tp-wrap, so it follows mirror/flip.
     const lineH = s.fontSize * s.lineHeight;
     const readY = s.readLine * h;
-    const band = lineH * 0.9;
-    const ramp = lineH * 2.2;
+    const band = lineH * this.dimShape.band;
+    const ramp = lineH * this.dimShape.ramp;
     const a = s.dimOpacity;
     const px = (v) => Math.max(0, Math.round(v * 10) / 10) + 'px';
     this.dim.style.display = a > 0 ? 'block' : 'none';
@@ -305,7 +310,7 @@ export class Prompter {
 
   _paint() {
     if (this.cur == null) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = this.win.devicePixelRatio || 1;
     const readY = this.settings.readLine * (this.root.clientHeight || 1);
     const y = Math.round((readY - this.yAt(this.cur)) * dpr) / dpr;
     if (y === this._lastY) return;
