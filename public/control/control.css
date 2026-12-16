@@ -157,4 +157,6 @@ button.primary.danger:hover { background:#d9413e; }
 /* ScreenCue palette: purple for actions and focus, yellow for the current position. */
 ::selection { background:#7c3aed; color:#fff; }
 :focus-visible { outline:2px solid var(--yellow); outline-offset:2px; }
+/* Text boxes get a quiet purple edge while you type, not the yellow keyboard-focus ring used for buttons. */
+textarea:focus-visible, input[type=text]:focus-visible, input:not([type]):focus-visible, select:focus-visible { outline:none; border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
 input[type=checkbox] { accent-color:var(--accent); }
