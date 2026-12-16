@@ -67,6 +67,7 @@ In Safari: Share → **Add to Home Screen**. The icon opens the display full scr
 | Font size, line height, margins, reading position | Applied live to the iPad |
 | Mirror horizontal / Flip vertical | For teleprompter glass |
 | Reading-line marker | Subtle arrow and line at the reading position (off by default) |
+| Dim around reading line | Darkens the script above and below the reading line (with a clear band and a soft edge) so your eyes are drawn to where you should be reading; **Dim strength** sets how dark (off by default) |
 | Preview | Exactly what the iPad shows; the bar underneath is your place in the script (click to jump) |
 
 ### Dock app (macOS)

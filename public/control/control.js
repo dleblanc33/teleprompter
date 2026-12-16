@@ -368,6 +368,7 @@ const NUM = {
   margin: (v) => v + '%',
   readLine: (v) => Math.round(v * 100) + '%',
   touchSpeed: (v) => '×' + Number(v).toFixed(1),
+  dimOpacity: (v) => Math.round(v * 100) + '%',
 };
 let settingsTimer = null;
 function pushSettings() {
@@ -381,7 +382,7 @@ function syncSettingInputs() {
     $(k).value = settings[k];
     $(k + 'Out').textContent = fmt(settings[k]);
   }
-  for (const k of ['mirror', 'flip', 'marker', 'touch']) $(k).checked = settings[k];
+  for (const k of ['mirror', 'flip', 'marker', 'focusDim', 'touch']) $(k).checked = settings[k];
 }
 for (const [k, fmt] of Object.entries(NUM)) {
   $(k).addEventListener('input', () => {
@@ -390,7 +391,7 @@ for (const [k, fmt] of Object.entries(NUM)) {
     pushSettings();
   });
 }
-for (const k of ['mirror', 'flip', 'marker', 'touch']) {
+for (const k of ['mirror', 'flip', 'marker', 'focusDim', 'touch']) {
   $(k).addEventListener('change', () => {
     settings = { ...settings, [k]: $(k).checked };
     pushSettings();

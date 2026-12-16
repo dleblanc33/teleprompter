@@ -96,6 +96,22 @@ on openWindow()
 	end try
 end openWindow
 
+-- The bundled Node runtime is built for Apple Silicon only. (hw.optional.arm64 is 1 on every Apple Silicon Mac,
+-- even when this app is run under Rosetta, and missing on Intel Macs.)
+on needsAppleSilicon()
+	set dir to my projectDir()
+	try
+		do shell script "test -x " & quoted form of (dir & "/runtime/node")
+	on error
+		return false -- no bundled runtime: it uses the Node installed on this Mac, which runs on any Mac
+	end try
+	try
+		return (do shell script "sysctl -n hw.optional.arm64 2>/dev/null || echo 0") is not "1"
+	on error
+		return false
+	end try
+end needsAppleSilicon
+
 -- Look for Chrome in the usual places (the app window needs it).
 on findChrome()
 	repeat with c in {"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", (POSIX path of (path to home folder)) & "Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
@@ -131,6 +147,11 @@ on run
 	-- Opened straight from the disk image? It has to be copied to Applications first.
 	if (POSIX path of (path to me)) starts with "/Volumes/" then
 		display dialog "Please drag ScreenCue Prompter into the Applications folder first, then open it from there." & return & return & "(It cannot run from the disk image.)" with title "ScreenCue Prompter" buttons {"OK"} default button "OK" with icon caution
+		quit
+		return
+	end if
+	if my needsAppleSilicon() then
+		display dialog "ScreenCue Prompter needs a Mac with Apple Silicon (M1 or newer)." & return & return & "This Mac has an Intel processor, so the app cannot run here. A Mac with an M-series chip will work." with title "ScreenCue Prompter" buttons {"OK"} default button "OK" with icon stop
 		quit
 		return
 	end if

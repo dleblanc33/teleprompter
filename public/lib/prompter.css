@@ -49,6 +49,12 @@
   font-style: italic;
   font-weight: 400;
 }
+.tp-dim {
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+}
 .tp-marker {
   position: absolute;
   left: 0;
