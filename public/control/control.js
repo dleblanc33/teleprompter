@@ -810,8 +810,8 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(fa
   const plain = document.createElement('button');
   plain.type = 'button';
   plain.className = 'plain';
-  // the standard "none" sign: a circle with a thin red diagonal line
-  plain.innerHTML = '<svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="none" stroke="#e5484d" stroke-width="1.6"/><line x1="4.6" y1="17.4" x2="17.4" y2="4.6" stroke="#e5484d" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  // the standard "none" sign: a circle with a thin diagonal line, in the text color
+  plain.innerHTML = '<svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="4.6" y1="17.4" x2="17.4" y2="4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
   plain.setAttribute('aria-label', 'Plain (no color)');
   plain.title = 'No color: remove the color from the selected text, or type in plain text';
   plain.addEventListener('mousedown', (e) => e.preventDefault());
