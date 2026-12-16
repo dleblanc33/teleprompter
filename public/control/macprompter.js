@@ -79,7 +79,26 @@ export class MacPrompter {
     if (!win) return false;
     this.win = win;
     this._build();
+    this._place();
     return true;
+  }
+
+  /**
+   * Park the window top and centre, right under the menu bar (and so under the camera). A floating window may
+   * refuse to be moved by a page, in which case it stays where Chrome put it (drag it once; Chrome remembers).
+   */
+  _place() {
+    const win = this.win;
+    const go = () => {
+      if (!this.isOpen || win !== this.win) return;
+      try {
+        const w = win.outerWidth || W;
+        win.moveTo(Math.round((screen.availLeft || 0) + ((screen.availWidth || w) - w) / 2), Math.round(screen.availTop || 0));
+      } catch { /* not allowed for this kind of window */ }
+    };
+    go();
+    setTimeout(go, 120);
+    setTimeout(go, 500);
   }
 
   close() {
