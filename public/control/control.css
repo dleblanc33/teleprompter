@@ -138,6 +138,10 @@ kbd { background:#2a2e34; border:1px solid var(--line); border-bottom-width:2px;
 #dlg p { margin:0; color:var(--muted); line-height:1.45; }
 #dlg input, #dlg select { width:100%; background:#2a2e34; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; cursor:text; }
 #dlg select { cursor:pointer; }
+#dlgRecent { display:flex; flex-direction:column; gap:4px; max-height:190px; overflow:auto; }
+#dlgRecent .lbl { color:var(--muted); font-size:12px; margin-top:2px; }
+#dlgRecent button { text-align:left; padding:7px 10px; background:#2a2e34; border:1px solid var(--line); border-radius:8px; color:var(--text); cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#dlgRecent button:hover { border-color:var(--accent, #8b5cf6); }
 #dlg .dlgBtns { display:flex; justify-content:flex-end; gap:8px; margin-top:8px; }
 #dlg .dlgBtns button { padding:8px 16px; min-width:84px; }
 button.primary.danger { background:var(--bad); border-color:var(--bad); }

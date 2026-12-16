@@ -193,7 +193,7 @@ export class ScriptLibrary {
       if (!f.endsWith('.json')) continue;
       try {
         const r = JSON.parse(fs.readFileSync(path.join(this.dir, f), 'utf8'));
-        if (ID_RE.test(r.id)) out.push({ id: r.id, name: r.name, updated: r.updated, words: countWords(r.text || ''), folder: cleanFolder(r.folder) || '', linked: !!(r.source && r.source.type === 'gdoc'), syncedAt: r.source?.synced || null });
+        if (ID_RE.test(r.id)) out.push({ id: r.id, name: r.name, updated: r.updated, words: countWords(r.text || ''), folder: cleanFolder(r.folder) || '', linked: !!(r.source && r.source.type === 'gdoc'), syncedAt: r.source?.synced || null, docUrl: r.source && r.source.type === 'gdoc' ? r.source.url || '' : '' });
       } catch { /* skip unreadable files */ }
     }
     return out.sort((a, b) => b.updated - a.updated);
