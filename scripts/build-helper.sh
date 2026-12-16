@@ -1,12 +1,12 @@
 #!/bin/bash
-# Builds the Solo Mode's native window ("ScreenCue Mac Prompter.app") from native/MacPrompter.swift.
+# Builds the Solo Mode's native window ("ScreenCue Solo Mode.app") from native/MacPrompter.swift.
 # Usage: bash scripts/build-helper.sh [folder]     (default folder: helper, next to the server)
 # Needs the Swift compiler (Xcode or the Command Line Tools). Without it nothing is built and the controller
 # falls back to Chrome's floating window.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 DEST="${1:-helper}"
-NAME="ScreenCue Mac Prompter"
+NAME="ScreenCue Solo Mode"
 APP="$DEST/$NAME.app"
 if ! xcrun -f swiftc >/dev/null 2>&1; then
   echo "Swift compiler not found: skipped building $NAME (the controller will use Chrome's floating window)."
@@ -39,6 +39,6 @@ cat > "$TMP/$NAME.app/Contents/Info.plist" <<PLIST
 PLIST
 codesign -s - --force "$TMP/$NAME.app" >/dev/null 2>&1 || true
 mkdir -p "$DEST"
-rm -rf "$APP"
+rm -rf "$APP" "$DEST/ScreenCue Mac Prompter.app" # (the second is its name before 1.22.1)
 mv "$TMP/$NAME.app" "$APP"
 echo "Built $APP"

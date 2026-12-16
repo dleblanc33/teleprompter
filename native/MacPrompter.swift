@@ -1,9 +1,9 @@
-// ScreenCue Mac Prompter: a tiny native window for reading the script right under the MacBook's camera.
+// ScreenCue Solo Mode: a tiny native window for reading the script right under the MacBook's camera.
 // It has no title bar, opens top and center of the screen with the camera, stays on top of every app (and of
 // full-screen apps), and shows the page the ScreenCue server gives it (/macprompter?room=CODE).
 // Built by scripts/build-helper.sh; the server starts it (server/machelper.js) when you press "Open Solo Mode".
 //
-//   "ScreenCue Mac Prompter" --url http://127.0.0.1:3000/macprompter?room=ABCDE
+//   "ScreenCue Solo Mode" --url http://127.0.0.1:3000/macprompter?room=ABCDE
 //   optional: --check out.png   (self-check: after 3 s, save a picture of the page, print the window's place, quit)
 import AppKit
 import WebKit
@@ -239,7 +239,7 @@ func argument(_ name: String) -> String? {
 }
 
 guard let text = argument("--url"), let url = URL(string: text), isLocal(url) else {
-  FileHandle.standardError.write("usage: ScreenCue Mac Prompter --url http://127.0.0.1:<port>/macprompter?room=<code>\n".data(using: .utf8)!)
+  FileHandle.standardError.write("usage: ScreenCue Solo Mode --url http://127.0.0.1:<port>/macprompter?room=<code>\n".data(using: .utf8)!)
   exit(2)
 }
 setvbuf(stdout, nil, _IOLBF, 0)

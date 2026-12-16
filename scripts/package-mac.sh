@@ -16,7 +16,7 @@ mkdir -p "$STAGE/scripts"
 cp scripts/app-start.sh scripts/app-stop.sh "$STAGE/scripts/"
 bash scripts/build-app.sh "$STAGE/ScreenCue Prompter.app" >/dev/null
 bash scripts/build-helper.sh "$STAGE/helper" >/dev/null
-[ -x "$STAGE/helper/ScreenCue Mac Prompter.app/Contents/MacOS/ScreenCue Mac Prompter" ] || { echo "The Solo Mode window was not built (is Swift installed?)"; exit 1; }
+[ -x "$STAGE/helper/ScreenCue Solo Mode.app/Contents/MacOS/ScreenCue Solo Mode" ] || { echo "The Solo Mode window was not built (is Swift installed?)"; exit 1; }
 (cd "$STAGE" && npm ci --omit=dev --silent)
 VERSION=$(node -p "require('./package.json').version")
 COMMIT=$(git describe --always --dirty 2>/dev/null || echo "")

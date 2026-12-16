@@ -139,7 +139,7 @@ test('MacHelper: only on a Mac with the helper built; one window at a time', asy
     spawned.push(child);
     return child;
   };
-  assert.match(helperExecutable('/x'), /^\/x\/helper\/ScreenCue Mac Prompter\.app\/Contents\/MacOS\/ScreenCue Mac Prompter$/);
+  assert.match(helperExecutable('/x'), /^\/x\/helper\/ScreenCue Solo Mode\.app\/Contents\/MacOS\/ScreenCue Solo Mode$/);
   assert.equal(new MacHelper('/x', { platform: 'linux', exists: () => true, spawnImpl: fake }).open('http://127.0.0.1:1/'), false);
   assert.equal(new MacHelper('/x', { platform: 'darwin', exists: () => false, spawnImpl: fake }).available(), false);
   const mh = new MacHelper('/x', { platform: 'darwin', exists: () => true, spawnImpl: fake });
