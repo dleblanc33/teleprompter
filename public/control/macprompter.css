@@ -10,7 +10,7 @@ html, body { margin: 0; height: 100%; background: #0e0f12; overflow: hidden; }
 .mp-mic { position: absolute; right: 6px; top: 5px; width: 16px; height: 16px; color: #5b616b; pointer-events: none; }
 .mp-mic.on { color: #3ecf8e; }
 .mp-mic svg, .mp-bar svg { width: 100%; height: 100%; display: block; }
-.mp-bar { position: absolute; left: 50%; bottom: 5px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 3px 8px; background: rgba(14, 15, 18, 0.94); border: 1px solid #3a3f48; border-radius: 99px; opacity: 0; transition: opacity 0.35s; pointer-events: none; white-space: nowrap; }
+.mp-bar { position: absolute; left: 50%; bottom: 5px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 3px 6px; background: rgba(14, 15, 18, 0.94); border: 1px solid #3a3f48; border-radius: 99px; opacity: 0; transition: opacity 0.35s; pointer-events: none; white-space: nowrap; }
 .mp.active .mp-bar { opacity: 0.92; pointer-events: auto; transition-duration: 0.12s; }
 .mp-bar button { background: none; border: 0; color: inherit; font: inherit; padding: 2px 6px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; }
 .mp-bar button:hover { background: #2d3238; }
@@ -18,5 +18,5 @@ html, body { margin: 0; height: 100%; background: #0e0f12; overflow: hidden; }
 .mp-bar button.icon svg { width: 16px; height: 16px; }
 .mp-bar button.on { color: #3ecf8e; }
 .mp-bar .sep { width: 1px; height: 14px; background: #3a3f48; margin: 0 2px; }
-.mp-bar .wpm { color: #9aa0a6; min-width: 52px; text-align: center; }
+.mp-bar .wpm { color: #9aa0a6; min-width: 48px; text-align: center; }
 .mp-bar [hidden] { display: none; }

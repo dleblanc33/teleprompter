@@ -220,6 +220,9 @@ input[type=checkbox] { accent-color:var(--accent); }
 #version .verTitle { color:var(--text); font-size:14px; font-weight:600; margin-bottom:1px; }
 
 #menuBtn { font-size:18px; line-height:1; padding:5px 12px; }
+#macBtn { padding:5px 10px; line-height:0; }
+#macBtn svg { width:18px; height:18px; display:block; }
+#macBtn.on { border-color:var(--accent-hi); color:var(--accent-text); }
 .menuSect { display:flex; flex-direction:column; gap:8px; }
 .menuSect + .menuSect { border-top:1px solid var(--line); padding-top:10px; }
 .menuHead { font-weight:600; font-size:14px; }
