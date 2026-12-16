@@ -89,7 +89,7 @@ kbd { background:#2a2e34; border:1px solid var(--line); border-bottom-width:2px;
 .swatches .sw:hover { transform:scale(1.15); border-color:#fff; }
 .swatches .plain { padding:2px 10px; font-size:12px; border-radius:99px; }
 
-#libDlg { border:1px solid var(--line); border-radius:14px; background:var(--panel); color:var(--text); padding:0; width:min(580px, 94vw); max-height:84vh; box-shadow:0 20px 60px rgba(0,0,0,.6); overflow:visible; }
+#libDlg { border:1px solid var(--line); border-radius:14px; background:var(--panel); color:var(--text); padding:0; width:min(780px, 94vw); max-height:84vh; box-shadow:0 20px 60px rgba(0,0,0,.6); overflow:visible; }
 #libDlg[open] { display:flex; flex-direction:column; animation:dlgIn .12s ease-out; }
 #libDlg::backdrop { background:rgba(8,9,11,.62); backdrop-filter:blur(2px); }
 .libHead { display:flex; align-items:center; justify-content:space-between; padding:14px 18px 6px; }
@@ -98,7 +98,7 @@ kbd { background:#2a2e34; border:1px solid var(--line); border-bottom-width:2px;
 .libBar { display:flex; align-items:center; gap:8px; padding:6px 18px 10px; border-bottom:1px solid var(--line); }
 #libCrumbs { display:flex; align-items:center; flex-wrap:nowrap; gap:2px; min-width:0; flex:0 1 auto; overflow:hidden; color:var(--muted); font-size:13px; }
 #libCrumbs > * { flex:0 0 auto; white-space:nowrap; }
-#libCrumbs button:not(.crumbMore), #libCrumbs .here { flex:0 1 auto; min-width:0; max-width:110px; overflow:hidden; text-overflow:ellipsis; }
+#libCrumbs button:not(.crumbMore), #libCrumbs .here { flex:0 1 auto; min-width:0; max-width:200px; overflow:hidden; text-overflow:ellipsis; }
 #libCrumbs button { background:none; border:0; padding:2px 6px; border-radius:6px; color:var(--muted); font:inherit; cursor:pointer; }
 #libCrumbs button:hover { background:#2d3238; color:var(--text); }
 #libCrumbs .here { padding:2px 6px; color:var(--text); font-weight:600; }
