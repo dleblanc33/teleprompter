@@ -193,34 +193,31 @@ function setEditorText(t) {
   if (!codeView) rich.setValue(t);
 }
 const focusEditor = () => (codeView ? scriptEl.focus() : rich.focus());
-// Undo / redo buttons. The colored view keeps its own history (so a color change can be undone); the code view uses the browser's.
-for (const [id, fn] of [['undoBtn', 'undo'], ['redoBtn', 'redo']]) {
-  $(id).addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection and focus in the box
-  $(id).addEventListener('click', () => {
-    if (codeView) { scriptEl.focus(); document.execCommand(fn); } else { rich[fn](); rich.focus(); }
-  });
-}
 applyView();
 if (!codeView) rich.setValue(script);
 $('codeView').addEventListener('change', () => {
   const wantCode = $('codeView').checked;
   if (wantCode === codeView) return;
   try { localStorage.setItem('tp.codeView', wantCode ? '1' : '0'); } catch { /* ignore */ }
-  // The cursor is carried across by counting visible characters, so the codes never shift it.
+  // Switching must not move the view: keep how far down the box is scrolled, and the cursor where it was (carried
+  // across by counting visible characters, so the codes never shift it). Nothing is focused or scrolled to the end.
+  const from = codeView ? scriptEl : richEl;
+  const ratio = from.scrollHeight > from.clientHeight ? from.scrollTop / (from.scrollHeight - from.clientHeight) : 0;
+  const keepScroll = (to) => { to.scrollTop = ratio * Math.max(0, to.scrollHeight - to.clientHeight); };
   if (wantCode) {
     const sel = rich.getPlainSelection();
     codeView = true;
     applyView();
-    scriptEl.focus();
     if (sel) scriptEl.setSelectionRange(markupOffset(scriptEl.value, sel.start), markupOffset(scriptEl.value, sel.end));
+    keepScroll(scriptEl);
   } else {
     const a = plainOffset(scriptEl.value, scriptEl.selectionStart);
     const b = plainOffset(scriptEl.value, scriptEl.selectionEnd);
     codeView = false;
     rich.setValue(scriptEl.value);
     applyView();
-    rich.focus();
     rich.setPlainSelection(a, b);
+    keepScroll(richEl);
   }
 });
 let scriptTimer = null;
@@ -1217,7 +1214,7 @@ function renderLibrary() {
   if (!subfolders.length && !scripts.length) {
     const d = document.createElement('div');
     d.className = 'libEmpty';
-    d.textContent = libFolder ? 'This folder is empty. Press New script, or name the current script below and press Save to put it here.' : 'No saved scripts yet. Name the current script below and press Save, or press New folder to start organising.';
+    d.textContent = libFolder ? 'This folder is empty.' : 'No saved scripts yet.';
     box.append(d);
   }
 }

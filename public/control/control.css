@@ -59,7 +59,7 @@ button.tiny { padding:2px 9px; font-size:12px; border-radius:6px; white-space:no
 .warn-text { color:var(--warn); min-height:1.2em; }
 kbd { background:#2a2e34; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 5px; font:12px ui-monospace, Menlo, monospace; }
 #countOverlay { position:fixed; right:24px; bottom:24px; font:700 72px/1 ui-monospace, Menlo, monospace; color:var(--warn); pointer-events:none; text-shadow:0 2px 12px #000; }
-@media (max-width: 900px) { main { grid-template-columns:1fr; height:auto; } textarea { min-height:260px; } }
+@media (max-width: 900px) { main { grid-template-columns:1fr; height:auto; } textarea { min-height:260px; } #script, #scriptRich { flex:none; height:min(60vh, 520px); } } /* one fixed height for both views, so switching between them never moves the page */
 .urls .muted { font-family: inherit; font-size: 12px; margin-top: 6px; }
 .urls { display:flex; flex-direction:column; align-items:flex-start; }
 .urls .qr { width:176px; height:176px; image-rendering:pixelated; background:#fff; border-radius:8px; margin-bottom:6px; }
@@ -179,6 +179,9 @@ input[type=checkbox] { accent-color:var(--accent); }
 
 /* search, backup, history */
 .libHead .spacer { flex:1; }
+#libNewFolder { background:none; border-color:transparent; color:var(--muted); padding:2px 8px; font-size:13px; }
+#libNewFolder:hover { color:var(--text); background:#2d3238; }
+.libBar { flex-wrap:wrap; }
 .libHead #libMore { font-size:18px; line-height:1; margin-right:4px; }
 .libSearchRow { padding:8px 18px 4px; }
 #libSearch { width:100%; background:#2a2e34; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 10px; font:inherit; cursor:text; }
