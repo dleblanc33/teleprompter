@@ -151,16 +151,15 @@
 
 <dialog id="libDlg">
   <div class="libHead"><h3>Scripts</h3><span class="spacer"></span>
-    <button id="libDoc" class="tiny" title="Make a script from a Google Doc that stays up to date">From Google Doc…</button>
-    <button id="libExport" class="tiny" title="Save a backup file of every script, folder and earlier version">Export all</button>
-    <button id="libImport" class="tiny" title="Add the scripts from a backup file (nothing here is overwritten)">Import…</button>
+    <button id="libMore" class="more" aria-label="Backup" title="Back up all scripts, or add scripts from a backup">⋯</button>
     <input id="libImportFile" type="file" accept=".json,application/json" hidden>
     <button id="libClose" aria-label="Close" title="Close">✕</button></div>
   <div class="libBar">
     <nav id="libCrumbs" aria-label="Folder"></nav>
     <span class="spacer"></span>
-    <button id="libNewFolder">New folder</button>
     <button id="libNew" class="primary">New script</button>
+    <button id="libDoc" title="Make a script from a Google Doc">From Google Doc…</button>
+    <button id="libNewFolder">New folder</button>
   </div>
   <div class="libSearchRow"><input id="libSearch" type="search" placeholder="Search..." autocomplete="off" aria-label="Search scripts"></div>
   <div id="libList"></div>

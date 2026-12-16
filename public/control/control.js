@@ -975,7 +975,7 @@ function openLibrary({ focusName = false } = {}) {
   $('libSearch').value = '';
   libQuery = '';
   libResults = [];
-  libMsg('Tip: drag a script or folder onto a folder to move it. Search looks in every folder.');
+  libMsg('');
   refreshLibrary();
   if (focusName) setTimeout(() => $('libName').focus(), 0);
 }
@@ -1430,7 +1430,7 @@ async function deleteFolder(f) {
 }
 
 // ---- backup: export everything to a file, import it back ---------------------------------------
-$('libExport').addEventListener('click', async () => {
+async function exportAll() {
   try {
     const r = await fetch('/api/export', { headers: { 'X-Requested-With': 'teleprompter' } });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
@@ -1446,8 +1446,11 @@ $('libExport').addEventListener('click', async () => {
     setTimeout(() => URL.revokeObjectURL(url), 10000);
     libMsg(`Saved “${name}” to your Downloads folder. Keep it somewhere safe.`);
   } catch (e) { libMsg(e.message, true); }
+}
+$('libMore').addEventListener('click', (e) => {
+  e.stopPropagation();
+  showRowMenu($('libMore'), [['Export all scripts (backup)', exportAll], ['Import from backup…', () => $('libImportFile').click()]]);
 });
-$('libImport').addEventListener('click', () => $('libImportFile').click());
 $('libImportFile').addEventListener('change', async (e) => {
   const f = e.target.files[0];
   e.target.value = '';
@@ -1536,8 +1539,8 @@ async function syncDoc({ manual = false } = {}) {
       if (r.source) curSource = r.source;
       if (manual) {
         // nothing new in the doc: say so (and that this script's own edits are untouched), then go back to the usual label
-        setDocNote('The doc has not changed since the last sync; your edits here are kept');
-        setTimeout(() => { if (docNote.startsWith('The doc has not changed')) setDocNote(); }, 5000);
+        setDocNote('Doc unchanged · your edits kept');
+        setTimeout(() => { if (docNote.startsWith('Doc unchanged')) setDocNote(); }, 5000);
       } else if (!docPending && !docWarn) setDocNote();
     }
   } catch (e) {

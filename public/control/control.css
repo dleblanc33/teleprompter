@@ -179,7 +179,7 @@ input[type=checkbox] { accent-color:var(--accent); }
 
 /* search, backup, history */
 .libHead .spacer { flex:1; }
-.libHead .tiny { margin-right:6px; }
+.libHead #libMore { font-size:18px; line-height:1; margin-right:4px; }
 .libSearchRow { padding:8px 18px 4px; }
 #libSearch { width:100%; background:#2a2e34; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 10px; font:inherit; cursor:text; }
 .libItem .sub { color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
