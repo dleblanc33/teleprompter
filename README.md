@@ -121,10 +121,7 @@ Keyboard: `Space` play/pause · `↑`/`↓` speed (Shift = bigger steps) · `←
 
 ### Mac prompter (record on the MacBook itself)
 
-For a quick talking-head video with the MacBook's own camera, open the **⋯** menu at the top right and choose **Mac prompter**. A small window (about 340 px wide, three lines high) opens with your script, and voice tracking turns on so it follows you as you speak. There are two ways to open it:
-
-- **Open, stays on top** uses Chrome's floating window. It stays on top of other apps such as Photo Booth, QuickTime or Zoom, but Chrome decides where it opens (the lower right, every time), so drag it up under the camera each time. Chrome also shows its own title bar on it.
-- **Open, under the camera** is an ordinary small window placed top and centre, right under the menu bar and so under the lens, every time. Other windows can cover it.
+For a quick talking-head video with the MacBook's own camera, open the **⋯** menu at the top right and press **Open Mac prompter**. A small window (about 340 px wide, three lines high) opens with your script, and voice tracking turns on so it follows you as you speak. It is Chrome's floating window, so it stays on top of other apps such as Photo Booth, QuickTime or Zoom. Chrome decides where it opens (the lower right, every time), so drag it up under the camera. Chrome also shows its own title bar on it. In a Chrome without the floating window it is an ordinary small window placed top and centre instead, which other windows can cover.
 
 The camera never sees it; a screen recording of the display would. In a Chrome without the floating window, both open the ordinary window.
 

@@ -61,8 +61,9 @@ export class MacPrompter {
 
   /**
    * Open (or bring forward) the window. Must be called from a click, which Chrome requires for a floating window.
-   * mode 'float': Chrome's floating window (always on top, but Chrome decides where it opens). mode 'window': an
-   * ordinary small window placed top and centre under the camera (other windows can cover it).
+   * It is Chrome's floating window (always on top, but Chrome decides where it opens, so it is dragged into place).
+   * Where Chrome has no floating window, it is an ordinary small window placed top and centre (other windows can
+   * cover it). mode 'window' asks for that ordinary window.
    */
   async open(mode = 'float') {
     if (this.isOpen) {
