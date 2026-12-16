@@ -259,20 +259,9 @@ scriptEl.addEventListener('input', () => {
 $('file').addEventListener('change', async (e) => {
   const f = e.target.files[0];
   if (!f) return;
+  closeLibrary();
   setEditorText(await f.text());
   e.target.value = '';
-  manual();
-  onScriptChanged();
-  sendPlayback({ playing: false, pos: 0, ease: 0 });
-});
-$('clear').addEventListener('click', async () => {
-  if (scriptEl.value && !(await confirmDialog({
-    title: 'Clear the script?',
-    message: 'This removes all the text from the editor. Scripts you have saved are not affected.',
-    okText: 'Clear',
-    danger: true,
-  }))) return;
-  setEditorText('');
   manual();
   onScriptChanged();
   sendPlayback({ playing: false, pos: 0, ease: 0 });
@@ -1567,7 +1556,7 @@ async function exportAll() {
 }
 $('libMore').addEventListener('click', (e) => {
   e.stopPropagation();
-  showRowMenu($('libMore'), [['Export all scripts (backup)', exportAll], ['Import from backup…', () => $('libImportFile').click()]]);
+  showRowMenu($('libMore'), [['Import text file (.txt)…', () => $('file').click()], ['Import from backup…', () => $('libImportFile').click()], ['Export all scripts (backup)', exportAll]]);
 });
 $('libImportFile').addEventListener('change', async (e) => {
   const f = e.target.files[0];
