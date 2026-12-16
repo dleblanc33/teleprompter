@@ -1265,14 +1265,10 @@ async function saveScript(asNew) {
   const name = $('libName').value.trim() || curName;
   if (!name) { libMsg('Give the script a name first.', true); $('libName').focus(); return; }
   try {
-    const r = await persistScript(name, asNew);
-    if (asNew) {
-      // the new copy is now the open script: close the popup so it is right there in the editor
-      closeLibrary();
-      return;
-    }
-    libMsg(`Saved “${r.name}”.`);
-    if ($('libDlg').open) refreshLibrary();
+    await persistScript(name, asNew);
+    // Saved: close the popup (the dot after the script's name has gone, which is the confirmation). For Save as new,
+    // the copy is now the open script, right there in the editor.
+    closeLibrary();
   } catch (e) {
     libMsg(e.message, true);
   }
@@ -1557,8 +1553,21 @@ function docTick() {
 }
 
 const DOC_HELP = 'Paste the document’s link. In Google Docs, choose Share and set General access to “Anyone with the link” (Viewer), so this app can read it.';
+// docs already linked to a saved script, newest first, so they can be picked instead of pasted
+async function recentDocs() {
+  try {
+    const items = (await libApi('GET', '/api/library')).scripts || [];
+    const seen = new Set();
+    const out = items.filter((s) => s.linked && s.docUrl).sort((a, b) => (b.syncedAt || 0) - (a.syncedAt || 0))
+      .filter((s) => { const k = s.docUrl; if (seen.has(k)) return false; seen.add(k); return true; })
+      .slice(0, 6).map((s) => ({ label: s.name, value: s.docUrl }));
+    out.label = 'Or pick a doc you used before';
+    return out;
+  } catch { return []; }
+}
 async function askDocUrl(title, extra = '') {
-  const r = await askDialog({ title, message: `${DOC_HELP}${extra ? ' ' + extra : ''}`, input: { placeholder: 'https://docs.google.com/document/d/…' }, okText: 'Continue' });
+  const recent = await recentDocs();
+  const r = await askDialog({ title, message: `${DOC_HELP}${extra ? ' ' + extra : ''}`, input: { placeholder: 'https://docs.google.com/document/d/…' }, okText: 'Continue', recent });
   return r.button === 'ok' ? (r.value || '').trim() : null;
 }
 async function newFromDoc() {
@@ -1725,7 +1734,7 @@ function confirmDialog({ title, message, okText = 'OK', cancelText = 'Cancel', d
  * A general in-app question: optional text input, optional list to pick from, and up to three buttons.
  * Resolves { button: 'ok' | 'mid' | 'cancel', value } where value is the text or the chosen option.
  */
-function askDialog({ title, message = '', input = null, select = null, okText = 'OK', midText = '', cancelText = 'Cancel' }) {
+function askDialog({ title, message = '', input = null, select = null, okText = 'OK', midText = '', cancelText = 'Cancel', recent = null }) {
   return new Promise((resolve) => {
     const d = $('dlg');
     $('dlgTitle').textContent = title;
@@ -1746,6 +1755,19 @@ function askDialog({ title, message = '', input = null, select = null, okText = 
       sel.replaceChildren(...select.options.map((o) => { const el = document.createElement('option'); el.value = o.value; el.textContent = o.label; return el; }));
       sel.value = select.value ?? '';
     }
+    const rec = $('dlgRecent');
+    rec.hidden = !(recent && recent.length);
+    rec.replaceChildren();
+    if (!rec.hidden) {
+      const lbl = document.createElement('div'); lbl.className = 'lbl'; lbl.textContent = recent.label || 'Recent';
+      rec.append(lbl);
+      for (const it of recent) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = it.label; b.title = it.value;
+        b.addEventListener('click', () => { inp.value = it.value; $('dlgOk').click(); });
+        rec.append(b);
+      }
+    }
     d.returnValue = '';
     const onKey = (e) => { if (e.key === 'Enter' && e.target === inp) { e.preventDefault(); $('dlgOk').click(); } };
     const onClose = () => {
@@ -1757,6 +1779,7 @@ function askDialog({ title, message = '', input = null, select = null, okText = 
       $('dlgMsg').hidden = false;
       inp.hidden = true;
       sel.hidden = true;
+      rec.hidden = true;
       resolve({ button, value: input ? inp.value : select ? sel.value : undefined });
     };
     const onBackdrop = (e) => { if (e.target === d) d.close('cancel'); };

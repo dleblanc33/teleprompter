@@ -103,6 +103,7 @@ test('library: linking takes the doc text and keeps the old text in history; unl
   assert.match(lib.get(a.id).source.docHash, /^[0-9a-f]{40}$/);
   assert.equal(lib.history(a.id)[0].preview, 'my own words');
   assert.equal(lib.list()[0].linked, true);
+  assert.equal(lib.list()[0].docUrl, 'https://docs.google.com/document/d/' + ID + '/edit');
   // a brand new, empty script gets no empty history entry
   const b = lib.create({ name: 'New', text: '' });
   lib.applyDocText(b.id, 'first text', { docId: ID, force: true });
