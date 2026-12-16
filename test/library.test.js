@@ -119,3 +119,85 @@ test('migrateLegacyData copies scripts, window and certs once, never overwrites,
   assert.deepEqual(migrateLegacyData(newDir, oldDir), []); // second run does nothing
   assert.deepEqual(migrateLegacyData(newDir, path.join(base, 'missing')), []);
 });
+
+import { cleanFolder } from '../server/library.js';
+
+test('cleanFolder: normalises paths, refuses tricks', () => {
+  assert.equal(cleanFolder(''), '');
+  assert.equal(cleanFolder(undefined), '');
+  assert.equal(cleanFolder('  Sermons /  2026 '), 'Sermons/2026');
+  assert.equal(cleanFolder('/a//b/'), 'a/b');
+  assert.equal(cleanFolder('a/../b'), null);
+  assert.equal(cleanFolder('..'), null);
+  assert.equal(cleanFolder('a\\b'), null);
+  assert.equal(cleanFolder('x'.repeat(61)), null);
+  assert.equal(cleanFolder('1/2/3/4/5/6/7'), null);
+  assert.equal(cleanFolder(5), null);
+});
+
+test('folders: scripts live in folders, empty folders persist, rename moves everything, delete needs empty', () => {
+  const lib = new ScriptLibrary(tmp());
+  assert.equal(lib.createFolder('Sermons/2026'), 'Sermons/2026');
+  assert.deepEqual(lib.folders(), ['Sermons', 'Sermons/2026'], 'parents exist too');
+  assert.throws(() => lib.createFolder('Sermons/2026'), /already exists/);
+  const a = lib.create({ name: 'Easter', text: 'he is risen', folder: 'Sermons/2026' });
+  const b = lib.create({ name: 'Loose', text: 'top level' });
+  assert.equal(lib.list().find((x) => x.id === a.id).folder, 'Sermons/2026');
+  assert.equal(lib.list().find((x) => x.id === b.id).folder, '');
+  assert.throws(() => lib.removeFolder('Sermons'), /isn't empty/);
+  assert.throws(() => lib.removeFolder('Sermons/2026'), /isn't empty/);
+  // move a script
+  lib.patch(a.id, { folder: 'Archive' });
+  assert.equal(lib.get(a.id).folder, 'Archive');
+  assert.equal(lib.get(a.id).text, 'he is risen', 'patch keeps the text');
+  assert.ok(lib.folders().includes('Archive'));
+  // rename a folder that has scripts in subfolders
+  const c = lib.create({ name: 'Deep', text: 'x', folder: 'Archive/Old' });
+  assert.equal(lib.renameFolder('Archive', 'Done'), 'Done');
+  assert.equal(lib.get(a.id).folder, 'Done');
+  assert.equal(lib.get(c.id).folder, 'Done/Old');
+  assert.ok(!lib.folders().includes('Archive'));
+  assert.throws(() => lib.renameFolder('Done', 'Done/Inside'), /into itself/);
+  assert.throws(() => lib.renameFolder('Done', 'Sermons'), /already exists/);
+  // an emptied folder can be deleted
+  lib.remove(a.id); lib.remove(c.id);
+  assert.ok(!lib.folders().includes('Done/Old'), 'a folder that only existed because of a script goes when it is empty');
+  lib.removeFolder('Done');
+  assert.ok(!lib.folders().includes('Done'));
+  assert.throws(() => lib.removeFolder('Nope'), /not found/);
+});
+
+test('update keeps the folder unless one is given', () => {
+  const lib = new ScriptLibrary(tmp());
+  const a = lib.create({ name: 'A', text: 'one', folder: 'F' });
+  assert.equal(lib.update(a.id, { name: 'A2', text: 'two' }).folder, 'F');
+  assert.equal(lib.update(a.id, { name: 'A2', text: 'two', folder: '' }).folder, '');
+});
+
+test('HTTP: library, folders and script moves work and are validated', async (t) => {
+  const s = await startServers({ port: 0, httpsPort: 0, certs: null, dataDir: tmp() });
+  t.after(() => s.close());
+  const base = `http://127.0.0.1:${s.port}`;
+  const H = { 'X-Requested-With': 'teleprompter', 'Content-Type': 'application/json' };
+  const call = (method, url, body) => fetch(base + url, { method, headers: H, body: body ? JSON.stringify(body) : undefined });
+  assert.equal((await call('POST', '/api/folders', { path: 'Sermons' })).status, 201);
+  assert.equal((await call('POST', '/api/folders', { path: 'Sermons' })).status, 409);
+  assert.equal((await call('POST', '/api/folders', { path: '../x' })).status, 400);
+  const created = await (await call('POST', '/api/scripts', { name: 'Easter', text: 'a b c', folder: 'Sermons' })).json();
+  assert.equal(created.folder, 'Sermons');
+  assert.equal((await call('POST', '/api/scripts', { name: 'Bad', text: 'x', folder: 'a/../b' })).status, 400);
+  const lib = await (await call('GET', '/api/library')).json();
+  assert.deepEqual(lib.folders, ['Sermons']);
+  assert.equal(lib.scripts[0].folder, 'Sermons');
+  // rename + move without text
+  const patched = await (await call('PATCH', `/api/scripts/${created.id}`, { name: 'Easter 2', folder: '' })).json();
+  assert.deepEqual([patched.name, patched.folder], ['Easter 2', '']);
+  assert.equal((await call('PATCH', `/api/scripts/${created.id}`, { folder: 'a/../b' })).status, 400);
+  assert.equal((await call('PATCH', '/api/scripts/00000000-0000-4000-8000-000000000001', { name: 'x' })).status, 404);
+  assert.equal((await call('PUT', '/api/folders', { from: 'Sermons', to: 'Talks' })).status, 200);
+  assert.equal((await call('DELETE', '/api/folders?path=Talks')).status, 200);
+  assert.equal((await call('DELETE', '/api/folders?path=Talks')).status, 404);
+  // not from another site / without the header
+  const bad = await fetch(base + '/api/folders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"path":"x"}' });
+  assert.equal(bad.status, 403);
+});

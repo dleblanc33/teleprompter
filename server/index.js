@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import { RoomManager, normalizeRoom } from './rooms.js';
-import { ScriptLibrary, cleanName, defaultDataDir, migrateLegacyData, MAX_TEXT } from './library.js';
+import { ScriptLibrary, cleanName, cleanFolder, defaultDataDir, migrateLegacyData, MAX_TEXT } from './library.js';
 import { checkUpdates, checkRelease, applyRelease, installContext, isCheckout, applyUpdate, isLoopback, isLocalControlRequest } from './update.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -169,7 +169,7 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
     }
     if (u.pathname === '/api/scripts' || u.pathname.startsWith('/api/scripts/')) {
       const json = (code, obj) => send(code, JSON.stringify(obj), TYPES['.json']);
-      if (!isLocalControlRequest(req, ['GET', 'POST', 'PUT', 'DELETE'])) return json(403, { error: 'Saved scripts are only available on the computer running the server.' });
+      if (!isLocalControlRequest(req, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])) return json(403, { error: 'Saved scripts are only available on the computer running the server.' });
       if (!library) return json(503, { error: 'Script library unavailable.' });
       const id = u.pathname.slice('/api/scripts/'.length);
       const isItem = u.pathname.startsWith('/api/scripts/') && id;
@@ -179,7 +179,9 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
           const b = await readJson(req);
           const name = cleanName(b.name);
           if (!name || typeof b.text !== 'string' || b.text.length > MAX_TEXT) return json(400, { error: 'A name (up to 100 characters) and the script text are required.' });
-          return json(201, library.create({ name, text: b.text }));
+          const folder = cleanFolder(b.folder ?? '');
+          if (folder === null) return json(400, { error: 'That folder name is not valid.' });
+          return json(201, library.create({ name, text: b.text, folder }));
         }
         if (isItem && req.method === 'GET') {
           const r = library.get(id);
@@ -189,10 +191,36 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
           const b = await readJson(req);
           const name = cleanName(b.name);
           if (!name || typeof b.text !== 'string' || b.text.length > MAX_TEXT) return json(400, { error: 'A name (up to 100 characters) and the script text are required.' });
-          const r = library.update(id, { name, text: b.text });
+          const folder = b.folder === undefined ? undefined : cleanFolder(b.folder);
+          if (folder === null) return json(400, { error: 'That folder name is not valid.' });
+          const r = library.update(id, { name, text: b.text, folder });
           return r ? json(200, r) : json(404, { error: 'Script not found.' });
         }
+        if (isItem && req.method === 'PATCH') {
+          const b = await readJson(req);
+          const name = b.name === undefined ? undefined : cleanName(b.name);
+          const folder = b.folder === undefined ? undefined : cleanFolder(b.folder);
+          if (name === null || folder === null) return json(400, { error: 'That name or folder is not valid.' });
+          const r = library.patch(id, { name, folder });
+          return r ? json(200, { id: r.id, name: r.name, folder: r.folder || '' }) : json(404, { error: 'Script not found.' });
+        }
         if (isItem && req.method === 'DELETE') return library.remove(id) ? json(200, { ok: true }) : json(404, { error: 'Script not found.' });
+        return json(405, { error: 'Method not allowed.' });
+      })().catch((e) => json(e.status || 500, { error: e.message || 'Server error.' }));
+      return;
+    }
+    if (u.pathname === '/api/library' || u.pathname === '/api/folders') {
+      const json = (code, obj) => send(code, JSON.stringify(obj), TYPES['.json']);
+      if (!isLocalControlRequest(req, ['GET', 'POST', 'PUT', 'DELETE'])) return json(403, { error: 'Saved scripts are only available on the computer running the server.' });
+      if (!library) return json(503, { error: 'Script library unavailable.' });
+      (async () => {
+        if (u.pathname === '/api/library') return req.method === 'GET' ? json(200, library.library()) : json(405, { error: 'Method not allowed.' });
+        if (req.method === 'POST') return json(201, { path: library.createFolder((await readJson(req, 5000)).path) });
+        if (req.method === 'PUT') {
+          const b = await readJson(req, 5000);
+          return json(200, { path: library.renameFolder(b.from, b.to) });
+        }
+        if (req.method === 'DELETE') return library.removeFolder(u.searchParams.get('path')) ? json(200, { ok: true }) : json(404, { error: 'Folder not found.' });
         return json(405, { error: 'Method not allowed.' });
       })().catch((e) => json(e.status || 500, { error: e.message || 'Server error.' }));
       return;

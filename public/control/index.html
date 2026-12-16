@@ -35,18 +35,8 @@
 <main>
   <section id="left">
     <div class="bar">
-      <div class="menu" id="libMenu">
-        <button id="libBtn" aria-haspopup="true" aria-expanded="false" title="Save and open scripts (Cmd/Ctrl+S saves)">Scripts ▾</button>
-        <div id="libPanel" hidden>
-          <div class="libSave">
-            <input id="libName" placeholder="Name this script" maxlength="100" autocomplete="off">
-            <button id="libSave" class="primary">Save</button>
-            <button id="libSaveNew" title="Keep the current one and save this as a new script">Save as new</button>
-          </div>
-          <div id="libList"></div>
-          <div id="libMsg" class="muted small"></div>
-        </div>
-      </div>
+      <button id="libBtn" title="Open and save scripts (Cmd/Ctrl+S saves)">Scripts</button>
+      <button id="newScriptBtn" title="Save this script if you like, then start a new blank one">New</button>
       <span id="scriptName"></span>
       <span id="wordCount" class="muted"></span>
       <div class="spacer"></div>
@@ -132,11 +122,31 @@
   <form method="dialog">
     <h3 id="dlgTitle"></h3>
     <p id="dlgMsg"></p>
+    <input id="dlgInput" type="text" maxlength="100" autocomplete="off" hidden>
+    <select id="dlgSelect" hidden></select>
     <div class="dlgBtns">
       <button value="cancel" id="dlgCancel">Cancel</button>
+      <button value="mid" id="dlgMid" hidden>Don't save</button>
       <button value="ok" id="dlgOk" class="primary">OK</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="libDlg">
+  <div class="libHead"><h3>Scripts</h3><button id="libClose" aria-label="Close" title="Close">✕</button></div>
+  <div class="libBar">
+    <nav id="libCrumbs" aria-label="Folder"></nav>
+    <span class="spacer"></span>
+    <button id="libNewFolder">New folder</button>
+    <button id="libNew" class="primary">New script</button>
+  </div>
+  <div id="libList"></div>
+  <div id="libMsg" class="muted small"></div>
+  <div class="libSave">
+    <input id="libName" placeholder="Name this script to save it here" maxlength="100" autocomplete="off">
+    <button id="libSave" class="primary">Save</button>
+    <button id="libSaveNew" title="Keep the current script as it is and save this text as a new script">Save as new</button>
+  </div>
 </dialog>
 
 <div id="countOverlay"></div>
