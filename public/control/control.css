@@ -87,7 +87,7 @@ kbd { background:#2a2e34; border:1px solid var(--line); border-bottom-width:2px;
 .swatches .lbl { color:var(--muted); font-size:12px; margin-right:2px; }
 .swatches .sw { width:22px; height:22px; border-radius:50%; border:2px solid rgba(255,255,255,.25); padding:0; cursor:pointer; }
 .swatches .sw:hover { transform:scale(1.15); border-color:#fff; }
-.swatches .plain { width:22px; height:22px; padding:0; border:0; border-radius:50%; background:none; line-height:0; cursor:pointer; }
+.swatches .plain { width:22px; height:22px; padding:0; border:0; border-radius:50%; background:none; color:var(--text); line-height:0; cursor:pointer; }
 .swatches .plain svg { display:block; }
 .swatches .plain:hover { transform:scale(1.15); background:none; }
 .swatches .sw.on { border-color:#fff; box-shadow:0 0 0 2px var(--panel), 0 0 0 4px rgba(255,255,255,.55); }
