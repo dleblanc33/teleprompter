@@ -218,4 +218,4 @@ input[type=checkbox] { accent-color:var(--accent); }
 #wordCount { white-space:nowrap; }
 
 #macBtn.on { border-color:var(--accent-hi); color:var(--accent-text); }
-
+#version .verTitle { color:var(--text); font-size:14px; font-weight:600; margin-bottom:1px; }
