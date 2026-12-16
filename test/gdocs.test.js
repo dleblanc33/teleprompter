@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseDocId, scriptColor, htmlToScript, plainToScript, fetchDocScript, DocError } from '../server/gdocs.js';
+import { parseDocId, scriptColor, htmlToScript, plainToScript, fetchDocScript, titleFromDisposition, titleFromPage, DocError } from '../server/gdocs.js';
 import { parseScript, colorRuns } from '../shared/script.js';
 import { ScriptLibrary } from '../server/library.js';
 import { startServers } from '../server/index.js';
@@ -212,4 +212,39 @@ test('HTTP: new from a doc, link, sync (changed / unchanged / throttled), unlink
   assert.equal((await post('/api/gdoc/sync', { id: loose.id })).status, 400);
   assert.equal((await post('/api/gdoc/unlink', { id: plain.id })).status, 200);
   assert.equal((await (await fetch(base + `/api/scripts/${plain.id}`, { headers: H })).json()).source, undefined);
+});
+
+test('document names: from the download header, from the page title, otherwise "Google Doc"', async () => {
+  assert.equal(titleFromDisposition('attachment; filename="Sunday talk.html"; filename*=UTF-8\'\'Sunday%20talk.html'), 'Sunday talk');
+  assert.equal(titleFromDisposition('attachment; filename*=UTF-8\'\'Caf%C3%A9%20%26%20Prayer%20%E2%80%94%20Week%201.html'), 'Café & Prayer — Week 1');
+  assert.equal(titleFromDisposition('attachment; filename="Plain name.txt"'), 'Plain name');
+  assert.equal(titleFromDisposition('attachment; filename=Bare.html'), 'Bare');
+  assert.equal(titleFromDisposition(''), '');
+  assert.equal(titleFromDisposition(undefined), '');
+  assert.equal(titleFromPage('<html><head><title>Easter message - Google Docs</title></head>'), 'Easter message');
+  assert.equal(titleFromPage('<title>Q&amp;A – Google Docs</title>'), 'Q&A');
+  assert.equal(titleFromPage('<title>Google Docs</title>'), '', 'a generic page title is not a doc name');
+  assert.equal(titleFromPage('<title>Sign in</title>'), '');
+  assert.equal(titleFromPage(''), '');
+
+  const page = (body, headers = {}) => ({ status: 200, url: 'https://docs.google.com/x', body, headers });
+  const body = '<html><body><p><span>Hello there</span></p></body></html>'; // no <title>, as Google sends it
+  // 1) the name comes from the download header
+  let r = await fetchDocScript(ID, { get: async (u) => page(body, { 'content-disposition': 'attachment; filename="My sermon.html"' }) });
+  assert.equal(r.title, 'My sermon');
+  // 2) no header: ask the doc's own page
+  const calls = [];
+  r = await fetchDocScript(ID, { get: async (u) => { calls.push(u); return u.includes('/edit') ? page('<title>Welcome script - Google Docs</title>') : page(body); } });
+  assert.equal(r.title, 'Welcome script');
+  assert.equal(calls.some((u) => u.endsWith('/edit')), true);
+  // 3) nothing at all: the old default
+  r = await fetchDocScript(ID, { get: async (u) => (u.includes('/edit') ? { status: 404, url: u, body: '' } : page(body)) });
+  assert.equal(r.title, 'Google Doc');
+  r = await fetchDocScript(ID, { get: async (u) => { if (u.includes('/edit')) throw new Error('offline'); return page(body); } });
+  assert.equal(r.title, 'Google Doc');
+  // the <title> inside the export wins, and the page is then not asked for
+  const asked = [];
+  r = await fetchDocScript(ID, { get: async (u) => { asked.push(u); return page('<html><head><title>From the html</title></head><body><p>Text</p></body></html>'); } });
+  assert.equal(r.title, 'From the html');
+  assert.equal(asked.length, 1);
 });
