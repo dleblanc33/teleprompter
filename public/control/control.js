@@ -1333,7 +1333,6 @@ async function openScript(id) {
   try {
     loadIntoEditor(await libApi('GET', `/api/scripts/${id}`));
     closeLibrary();
-    if (curSource) setTimeout(() => syncDoc(), 300); // a linked script checks its Google Doc as soon as it opens
   } catch (e) {
     libMsg(e.message, true);
   }
@@ -1470,7 +1469,7 @@ $('libImportFile').addEventListener('change', async (e) => {
   } catch (err) { libMsg(err.message, true); }
 });
 
-// ---- Google Docs: a script that follows a doc shared as "Anyone with the link can view" ------------------
+// ---- Google Docs: a script linked to a doc shared as "Anyone with the link can view". It only checks the doc when asked (Sync now). ----
 const docLink = (src) => src.url || `https://docs.google.com/document/d/${src.docId}/edit`;
 const clockText = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 let docNote = ''; // a one-off status line ("checking…", an error) shown on the chip instead of the sync time
@@ -1485,9 +1484,9 @@ function renderDocChip() {
   btn.hidden = !curSource;
   if (!curSource) return;
   chip.href = docLink(curSource);
-  chip.textContent = docNote || `Google Doc · synced ${clockText(curSource.synced)}`;
+  chip.textContent = docNote || `Google Doc · last synced ${clockText(curSource.synced)}`;
   chip.classList.toggle('warn', docWarn);
-  chip.title = 'This script follows a Google Doc; click to open the doc. When the doc changes, the script updates (and the old text is kept in History). Edits made here are replaced the next time the doc changes.';
+  chip.title = 'This script is linked to a Google Doc; click to open the doc. It only checks the doc when you press Sync now, and then the doc’s text replaces this script’s (the old text is kept in History).';
 }
 function setDocNote(text = '', warn = false) {
   docNote = text;
@@ -1539,7 +1538,11 @@ async function syncDoc({ manual = false } = {}) {
     if (r.changed) await handleDocChange(r.record);
     else {
       if (r.source) curSource = r.source;
-      if (!docPending && !(docWarn && !manual)) setDocNote();
+      if (manual) {
+        // nothing new in the doc: say so (and that this script's own edits are untouched), then go back to the usual label
+        setDocNote('The doc has not changed since the last sync; your edits here are kept');
+        setTimeout(() => { if (docNote.startsWith('The doc has not changed')) setDocNote(); }, 5000);
+      } else if (!docPending && !docWarn) setDocNote();
     }
   } catch (e) {
     if (id === curId) setDocNote(manual ? e.message : 'Could not reach the Google Doc', true);
@@ -1548,14 +1551,10 @@ async function syncDoc({ manual = false } = {}) {
   }
 }
 $('docSync').addEventListener('click', () => syncDoc({ manual: true }));
-setInterval(() => { if (document.visibilityState === 'visible') syncDoc(); }, 45_000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncDoc(); });
 // called from the 150 ms tick: apply a waiting doc change once the script is paused
 function docTick() {
   if (docPending && docPending.id === curId && !model.playing && !voiceOn && !cd && !isDirty()) applyDocRecord(docPending);
 }
-
-if (curSource) setTimeout(() => syncDoc(), 1500); // a linked script open from last time checks its doc on start
 
 const DOC_HELP = 'Paste the document’s link. In Google Docs, choose Share and set General access to “Anyone with the link” (Viewer), so this app can read it.';
 async function askDocUrl(title, extra = '') {
@@ -1563,7 +1562,7 @@ async function askDocUrl(title, extra = '') {
   return r.button === 'ok' ? (r.value || '').trim() : null;
 }
 async function newFromDoc() {
-  const url = await askDocUrl('New script from a Google Doc', 'It is saved in the folder you are viewing, and follows the doc from then on.');
+  const url = await askDocUrl('New script from a Google Doc', 'It is saved in the folder you are viewing and stays linked to the doc; press Sync now later to bring in changes.');
   if (!url) return;
   if (!(await resolveUnsaved('Save and continue'))) return;
   libMsg('Reading the Google Doc…');
@@ -1582,7 +1581,7 @@ async function linkToDoc(it) {
   try {
     const r = await libApi('POST', '/api/gdoc/link', { id: it.id, url });
     if (it.id === curId) { curSource = r.record.source; applyDocRecord(r.record); }
-    libMsg(`Linked. “${it.name}” now follows the Google Doc.`);
+    libMsg(`Linked. “${it.name}” is now linked to the Google Doc. Press Sync now to bring in later changes.`);
     refreshLibrary();
   } catch (e) { libMsg(e.message, true); }
 }
@@ -1590,7 +1589,7 @@ async function unlinkDoc(it) {
   try {
     await libApi('POST', '/api/gdoc/unlink', { id: it.id });
     if (it.id === curId) { curSource = null; docPending = null; setDocNote(); }
-    libMsg(`“${it.name}” no longer follows its Google Doc. The text stays as it is.`);
+    libMsg(`“${it.name}” is no longer linked to its Google Doc. The text stays as it is.`);
     refreshLibrary();
   } catch (e) { libMsg(e.message, true); }
 }

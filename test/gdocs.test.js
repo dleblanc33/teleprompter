@@ -93,38 +93,69 @@ test('fetchDocScript: reads html, falls back to text, and explains sharing and m
   await assert.rejects(fetchDocScript(ID, { get: get({ html: { status: 200, url: 'https://docs.google.com/x', body: '<body></body>' }, txt: { status: 200, url: 'https://docs.google.com/x', body: '  \r\n ' } }) }), (e) => e.code === 'empty');
 });
 
-test('library: linking replaces the text and keeps the old text in history; unlinking keeps the text', () => {
+test('library: linking takes the doc text and keeps the old text in history; unlinking keeps the text', () => {
   const lib = new ScriptLibrary(tmp());
   const a = lib.create({ name: 'Talk', text: 'my own words' });
-  const r = lib.applyDocText(a.id, 'doc words v1', { docId: ID, url: 'https://docs.google.com/document/d/' + ID + '/edit' });
+  const r = lib.applyDocText(a.id, 'doc words v1', { docId: ID, url: 'https://docs.google.com/document/d/' + ID + '/edit', force: true });
   assert.equal(r.changed, true);
   assert.equal(lib.get(a.id).text, 'doc words v1');
   assert.equal(lib.get(a.id).source.docId, ID);
+  assert.match(lib.get(a.id).source.docHash, /^[0-9a-f]{40}$/);
   assert.equal(lib.history(a.id)[0].preview, 'my own words');
   assert.equal(lib.list()[0].linked, true);
-  // same text again: nothing changes except the check time
-  const again = lib.applyDocText(a.id, 'doc words v1', { docId: ID });
-  assert.equal(again.changed, false);
-  assert.equal(lib.history(a.id).length, 1);
-  // doc edited: new text, previous doc text kept
-  const next = lib.applyDocText(a.id, 'doc words v2', { docId: ID });
-  assert.equal(next.changed, true);
-  assert.deepEqual(lib.history(a.id).map((h) => h.preview), ['doc words v1', 'my own words']);
   // a brand new, empty script gets no empty history entry
   const b = lib.create({ name: 'New', text: '' });
-  lib.applyDocText(b.id, 'first text', { docId: ID });
+  lib.applyDocText(b.id, 'first text', { docId: ID, force: true });
   assert.equal(lib.history(b.id).length, 0);
   assert.equal(lib.unlinkDoc(a.id), true);
-  assert.equal(lib.get(a.id).text, 'doc words v2');
+  assert.equal(lib.get(a.id).text, 'doc words v1');
   assert.equal('source' in lib.get(a.id), false);
   assert.equal(lib.list().find((x) => x.id === a.id).linked, false);
   assert.equal(lib.unlinkDoc('00000000-0000-4000-8000-000000000009'), false);
-  assert.throws(() => lib.applyDocText(a.id, 'x'.repeat(500_001), { docId: ID }), /too large/);
+  assert.throws(() => lib.applyDocText(a.id, 'x'.repeat(500_001), { docId: ID, force: true }), /too large/);
   // the link survives a backup and restore
-  lib.applyDocText(a.id, 'linked again', { docId: ID, url: 'u' });
+  lib.applyDocText(a.id, 'linked again', { docId: ID, url: 'u', force: true });
   const other = new ScriptLibrary(tmp());
   other.importBundle(JSON.parse(JSON.stringify(lib.exportAll())));
   assert.equal(other.get(a.id).source.docId, ID);
+  assert.equal(other.get(a.id).source.docHash, lib.get(a.id).source.docHash);
+});
+
+test('library: edits made and saved in the app are NOT reverted while the doc itself is unchanged', async () => {
+  const lib = new ScriptLibrary(tmp());
+  const a = lib.create({ name: 'Talk', text: '' });
+  lib.applyDocText(a.id, 'doc text one', { docId: ID, force: true });
+  // the user edits in the app and saves
+  lib.update(a.id, { name: 'Talk', text: 'doc text one, with my own edits' });
+  // the doc is unchanged: syncing, again and again, must leave the edits alone
+  for (let i = 0; i < 3; i++) {
+    const r = lib.applyDocText(a.id, 'doc text one', { docId: ID });
+    assert.equal(r.changed, false);
+    assert.equal(lib.get(a.id).text, 'doc text one, with my own edits');
+  }
+  const hBefore = lib.history(a.id).length;
+  assert.ok(lib.get(a.id).source.synced > 0, 'the check time is still recorded');
+  // now the doc really changes: it takes over, and the user's version stays in history
+  await new Promise((r) => setTimeout(r, 3));
+  const r2 = lib.applyDocText(a.id, 'doc text two', { docId: ID });
+  assert.equal(r2.changed, true);
+  assert.equal(lib.get(a.id).text, 'doc text two');
+  assert.equal(lib.history(a.id)[0].preview, 'doc text one, with my own edits');
+  assert.equal(lib.history(a.id).length, hBefore + 1);
+  // syncing the same doc text again does nothing
+  assert.equal(lib.applyDocText(a.id, 'doc text two', { docId: ID }).changed, false);
+  // linking the same doc again on purpose (force) takes the doc's text, even over local edits
+  lib.update(a.id, { name: 'Talk', text: 'edited again' });
+  assert.equal(lib.applyDocText(a.id, 'doc text two', { docId: ID, force: true }).changed, true);
+  assert.equal(lib.get(a.id).text, 'doc text two');
+  // a link made by an older version has no hash: the first sync learns it and leaves the script alone
+  const legacy = lib.create({ name: 'Old link', text: 'my saved text' });
+  lib._write({ ...lib.get(legacy.id), source: { type: 'gdoc', docId: ID, url: 'u', synced: 1, changed: 1 } });
+  const lr = lib.applyDocText(legacy.id, 'whatever the doc says', { docId: ID });
+  assert.equal(lr.changed, false);
+  assert.equal(lib.get(legacy.id).text, 'my saved text');
+  assert.match(lib.get(legacy.id).source.docHash, /^[0-9a-f]{40}$/);
+  assert.equal(lib.applyDocText(legacy.id, 'the doc changed later', { docId: ID }).changed, true);
 });
 
 test('HTTP: new from a doc, link, sync (changed / unchanged / throttled), unlink, and clear errors', async (t) => {
@@ -158,6 +189,9 @@ test('HTTP: new from a doc, link, sync (changed / unchanged / throttled), unlink
   r = await (await post('/api/gdoc/sync', { id })).json();
   assert.equal(r.throttled, true);
   assert.equal(calls, before);
+  // the user edits and saves in the app; the doc is unchanged: a sync (after the polite pause) keeps the edits
+  await fetch(base + `/api/scripts/${id}`, { method: 'PUT', headers: H, body: JSON.stringify({ name: 'Sunday talk', text: 'my edits' }) });
+  assert.equal((await (await fetch(base + `/api/scripts/${id}`, { headers: H })).json()).text, 'my edits');
   // doc edited, link it freshly to a different script (link is not throttled)
   const plain = await (await fetch(base + '/api/scripts', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Other', text: 'mine' }) })).json();
   body = { title: 'x', text: 'doc v2' };

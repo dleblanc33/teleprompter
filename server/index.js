@@ -254,12 +254,12 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
           if (folder === null) return json(400, { error: 'That folder name is not valid.' });
           const d = await doc(b.url);
           const made = library.create({ name: cleanName(d.title) || 'Google Doc', text: '', folder });
-          return json(201, { ...library.applyDocText(made.id, d.text, { docId: d.docId, url: b.url }) });
+          return json(201, { ...library.applyDocText(made.id, d.text, { docId: d.docId, url: b.url, force: true }) });
         }
         if (action === 'link') {
           if (!library.get(b.id)) return json(404, { error: 'Script not found.' });
           const d = await doc(b.url);
-          return json(200, library.applyDocText(b.id, d.text, { docId: d.docId, url: b.url }));
+          return json(200, library.applyDocText(b.id, d.text, { docId: d.docId, url: b.url, force: true }));
         }
         if (action === 'unlink') return library.unlinkDoc(b.id) ? json(200, { ok: true }) : json(404, { error: 'Script not found.' });
         if (action === 'sync') {
