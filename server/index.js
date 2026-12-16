@@ -517,12 +517,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   console.log(`\nScreenCue Prompter server running (v${BUILD.version}${BUILD.commit ? ' ' + BUILD.commit : ''})\n`);
   console.log(`  Controller (this computer):  http://localhost:${s.port}/control`);
   for (const ip of ips) {
-    if (s.httpsPort) console.log(`  iPad display:                https://${ip}:${s.httpsPort}/display`);
-    else console.log(`  iPad display:                http://${ip}:${s.port}/display`);
+    if (s.httpsPort) console.log(`  Display (iPad, phone):      https://${ip}:${s.httpsPort}/display`);
+    else console.log(`  Display (iPad, phone):      http://${ip}:${s.port}/display`);
   }
   if (s.certDir) console.log(`  HTTPS certificate: ${s.certDir}`);
   if (!s.httpsPort) {
-    console.log('\n  HTTPS is off (no certificate found). The iPad display works over plain HTTP, but Safari');
+    console.log('\n  HTTPS is off (no certificate found). The display works over plain HTTP, but Safari');
     console.log('  only allows the Screen Wake Lock API on HTTPS. Run `npm run cert` to enable it.');
     console.log(`  Looked in: ${certDirs().join('  |  ')}`);
   }
