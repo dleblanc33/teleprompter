@@ -131,7 +131,7 @@ on welcome()
 		do shell script "test -f " & quoted form of marker
 		return
 	end try
-	set msg to "ScreenCue Prompter opens in its own Chrome window on this Mac and shows a QR code, so your iPad can join over Wi-Fi (both on the same network)." & return & return & "macOS may ask you for a few things. Here is what each one is for:" & return & return & "• \"ScreenCue Prompter wants to control Google Chrome\": click OK. It only lets the app bring its window forward and close it when you quit." & return & return & "• \"Do you want node to accept incoming network connections?\": click Allow. Without it the iPad cannot connect." & return & return & "• Chrome asking to use the microphone: click Allow. It is only used by \"Follow my voice\"."
+	set msg to "ScreenCue Prompter opens in its own Chrome window on this Mac and shows a QR code, so your iPad can join over Wi-Fi (both on the same network)." & return & return & "macOS may ask you for a few things. Here is what each one is for:" & return & return & "• \"ScreenCue Prompter wants to control Google Chrome\": click OK. It only lets the app bring its window forward and close it when you quit." & return & return & "• \"Do you want node to accept incoming network connections?\": click Allow. Without it the iPad cannot connect." & return & return & "• Chrome asking to use the microphone: click Allow. It is only used by voice tracking."
 	set r to display dialog msg with title "Welcome to ScreenCue Prompter" buttons {"Quit", "Continue"} default button "Continue" with icon note
 	if button returned of r is "Quit" then
 		quit
