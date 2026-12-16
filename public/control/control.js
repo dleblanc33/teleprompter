@@ -180,6 +180,7 @@ const richEl = $('scriptRich');
 // The colored view: the words are painted in their colors; the {color} codes are hidden. It writes every change back to scriptEl.
 const rich = new RichEditor(richEl, {
   onInput: (markup) => { scriptEl.value = markup; scriptEl.dispatchEvent(new Event('input')); },
+  onPending: () => updateSwatches(),
 });
 let codeView = !rich.supported || (() => { try { return localStorage.getItem('tp.codeView') === '1'; } catch { return false; } })();
 function applyView() {
@@ -786,8 +787,8 @@ document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) setM
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
 
 // ---- colouring parts of the script ----------------------------------------------
-// Click a colour: it wraps the selected text (or, with nothing selected, the paragraph at the
-// cursor) in {colour} ... {/} tags. Existing colour tags in that range are replaced.
+// Click a colour: with text selected, the selection becomes that colour ({colour} ... {/} tags; colour tags already in
+// it are replaced). With nothing selected, the colour is chosen for what you type next, at the cursor.
 (function buildSwatches() {
   const box = $('swatches');
   const lbl = document.createElement('span');
@@ -800,7 +801,8 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(fa
     b.type = 'button';
     b.className = 'sw';
     b.style.background = hex;
-    b.title = `Make the selection (or current paragraph) ${name}`;
+    b.dataset.color = name;
+    b.title = `Make the selected text ${name}, or type in ${name}`;
     b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the text selection
     b.addEventListener('click', () => applyColor(name));
     box.appendChild(b);
@@ -809,11 +811,22 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(fa
   plain.type = 'button';
   plain.className = 'plain';
   plain.textContent = 'Plain';
-  plain.title = 'Remove colors from the selection (or current paragraph)';
+  plain.title = 'Remove the color from the selected text, or type in plain text';
   plain.addEventListener('mousedown', (e) => e.preventDefault());
   plain.addEventListener('click', () => applyColor(null));
   box.appendChild(plain);
 })();
+
+// the swatch for the colour the cursor is in (or the one just picked for typing) is outlined
+function updateSwatches() {
+  let cur = null;
+  if (codeView) cur = (lastColorTag(scriptEl.value.slice(0, scriptEl.selectionStart || 0)) || '').replace(/[{}]/g, '') || null;
+  else cur = rich.pending !== undefined ? rich.pending : rich.colorAtCaret();
+  if (cur === '/') cur = null;
+  for (const b of $('swatches').querySelectorAll('.sw')) b.classList.toggle('on', b.dataset.color === cur);
+  $('swatches').querySelector('.plain').classList.toggle('on', !cur);
+}
+document.addEventListener('selectionchange', () => { if (document.activeElement === richEl || document.activeElement === scriptEl) updateSwatches(); });
 
 function applyColor(name) {
   // In the colored view the editor's own text (with the fewest codes) is what its selection offsets refer to.
@@ -829,11 +842,24 @@ function applyColor(name) {
     b = sel ? sel.end : 0;
   }
   if (a === b) {
-    // no selection: the paragraph around the cursor
-    const s = text.lastIndexOf('\n\n', a - 1);
-    const e = text.indexOf('\n\n', a);
-    a = s < 0 ? 0 : s + 2;
-    b = e < 0 ? text.length : e;
+    // nothing selected: the colour is for what gets typed next, right here. Nothing is selected or recoloured.
+    if (!codeView) {
+      if (!rich.getPlainSelection()) { rich.focus(); rich.setPlainSelection(rich.getValue() ? stripColorTags(rich.getValue()).length : 0); }
+      rich.focus();
+      rich.setPending(name || null);
+      return;
+    }
+    const endTag = lastColorTag(text.slice(0, a)) ?? '{/}';
+    const open = name ? `{${name}}` : '{/}';
+    const close = name ? endTag : endTag === '{/}' ? '' : endTag;
+    scriptEl.focus();
+    scriptEl.setSelectionRange(a, a);
+    if (!document.execCommand || !document.execCommand('insertText', false, open + close)) {
+      scriptEl.setRangeText(open + close, a, a, 'end');
+      scriptEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    scriptEl.setSelectionRange(a + open.length, a + open.length); // the cursor sits between the tags
+    return;
   }
   const seg = text.slice(a, b);
   if (!seg.trim()) return;
@@ -854,6 +880,7 @@ function applyColor(name) {
     rich.setPlainSelection(from, to); // leave the recolored words selected
     rich.record();
     scriptEl.dispatchEvent(new Event('input'));
+    updateSwatches();
     return;
   }
   const ta = scriptEl;
@@ -865,6 +892,7 @@ function applyColor(name) {
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   }
   ta.setSelectionRange(a, a + next.length);
+  updateSwatches();
 }
 
 // ---- saved scripts (stored on the computer running the server) ---------------------

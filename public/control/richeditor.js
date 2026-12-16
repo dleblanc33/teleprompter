@@ -8,9 +8,12 @@ const isText = (n) => n.nodeType === Node.TEXT_NODE;
 
 export class RichEditor {
   /** @param {HTMLElement} el   the editable box.  @param {{onInput:(markup:string)=>void}} opts */
-  constructor(el, { onInput }) {
+  constructor(el, { onInput, onPending = () => {} }) {
     this.el = el;
     this.onInput = onInput;
+    this.onPending = onPending;
+    this.pending = undefined; // a colour picked with nothing selected: undefined = none, null = plain, or a colour name; the next text typed uses it
+    this._pendingAt = -1;
     el.setAttribute('contenteditable', 'plaintext-only'); // Enter makes a newline, paste is plain text, no bold/italic
     this.supported = el.contentEditable === 'plaintext-only';
     el.setAttribute('role', 'textbox');
@@ -27,7 +30,25 @@ export class RichEditor {
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); this.undo(); }
       else if ((k === 'z' && e.shiftKey) || (k === 'y' && !e.shiftKey)) { e.preventDefault(); this.redo(); }
     });
+    // The picked colour only waits for the cursor where it was picked: moving the cursor (or selecting) drops it.
+    document.addEventListener('selectionchange', () => {
+      if (this.pending === undefined) return;
+      const ps = this.getPlainSelection();
+      if (!ps || ps.start !== ps.end || ps.start !== this._pendingAt) this.setPending(undefined);
+    });
     el.addEventListener('beforeinput', (e) => {
+      if (this.pending !== undefined && !e.isComposing && (e.inputType === 'insertText' || e.inputType === 'insertFromPaste')) {
+        const text = e.inputType === 'insertText' ? e.data : e.dataTransfer && e.dataTransfer.getData('text/plain');
+        const color = this.pending;
+        this.setPending(undefined);
+        if (text && this._insertColored(text, color)) {
+          e.preventDefault();
+          this._markEmpty();
+          this.record(e.inputType === 'insertText');
+          this.onInput(this.getValue());
+          return;
+        }
+      }
       if (e.inputType.startsWith('format')) e.preventDefault(); // no rich formatting
       // Our own undo, so that colour changes (which redraw the box) can be undone too.
       if (e.inputType === 'historyUndo') { e.preventDefault(); this.undo(); }
@@ -49,6 +70,71 @@ export class RichEditor {
       }
       this.onInput(this.getValue());
     });
+  }
+
+  /** Choose the colour for text typed at the cursor from now on (undefined: none, null: plain). */
+  setPending(color) {
+    this.pending = color;
+    if (color !== undefined) {
+      const ps = this.getPlainSelection();
+      this._pendingAt = ps ? ps.start : -1;
+    }
+    this.onPending(color);
+  }
+
+  /** The colour of the text at the cursor (a colour name, or null for plain). */
+  colorAtCaret() {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return null;
+    const r = sel.getRangeAt(0);
+    if (!this.el.contains(r.startContainer)) return null;
+    // at the very start of a coloured span the cursor belongs to the text before it
+    let node = r.startContainer;
+    if (r.startOffset === 0 && node !== this.el && !node.previousSibling && node.parentNode !== this.el) node = node.parentNode;
+    const span = (node.nodeType === Node.ELEMENT_NODE ? node : node.parentNode).closest('[data-c]');
+    return span && this.el.contains(span) ? span.dataset.c : null;
+  }
+
+  /** Insert text at the (collapsed) cursor in `color`, splitting the coloured run it sits in. False: nothing special to do. */
+  _insertColored(text, color) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return false;
+    const r = sel.getRangeAt(0);
+    if (!r.collapsed || !this.el.contains(r.startContainer)) return false;
+    const here = this.colorAtCaret();
+    if ((here || null) === (color || null)) return false;
+    let container = r.startContainer;
+    let offset = r.startOffset;
+    const node = color ? document.createElement('span') : document.createTextNode(text);
+    if (color) {
+      node.dataset.c = color;
+      node.style.color = cssColor(color);
+      node.textContent = text;
+    }
+    const inside = (container.nodeType === Node.ELEMENT_NODE ? container : container.parentNode).closest('[data-c]');
+    if (inside && this.el.contains(inside)) {
+      // cut the run in two at the cursor, and put the new text between the halves
+      const tail = document.createRange();
+      tail.setStart(container, offset);
+      tail.setEnd(inside, inside.childNodes.length);
+      const rest = tail.extractContents();
+      const after = inside.cloneNode(false);
+      after.append(rest);
+      inside.after(node);
+      if (after.textContent) node.after(after);
+    } else if (container.nodeType === Node.TEXT_NODE) {
+      const tailNode = container.splitText(offset);
+      container.parentNode.insertBefore(node, tailNode);
+    } else {
+      container.insertBefore(node, container.childNodes[offset] || null);
+    }
+    const end = document.createRange();
+    const textNode = node.nodeType === Node.TEXT_NODE ? node : node.firstChild;
+    end.setStart(textNode, textNode.data.length);
+    end.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(end);
+    return true;
   }
 
   /** Replace everything with `markup` (text with colour tags), drawn as coloured text. `reset`: forget undo history. */
