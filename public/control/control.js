@@ -28,6 +28,13 @@ let curName = saved.curName || '';
 let voiceLead = Number.isFinite(Number(saved.voiceLead)) && saved.voiceLead !== undefined ? clamp(Number(saved.voiceLead), 0, 10) : 3; // words the text runs ahead of the voice
 let savedHash = saved.savedHash || null;
 let settings = sanitizeSettings(saved.settings, DEFAULT_SETTINGS);
+// 1.12.2 saved a touch speed of x2 for everyone who never touched the slider; 1 (the finger moves the text exactly) is the intended default.
+try {
+  if (!localStorage.getItem('tp.migrated.touchSpeed1')) {
+    if (settings.touchSpeed === 2) settings = { ...settings, touchSpeed: 1 };
+    localStorage.setItem('tp.migrated.touchSpeed1', '1');
+  }
+} catch { /* ignore */ }
 let wpm = clamp(Number(saved.wpm) || DEFAULT_WPM, 40, 320);
 let countdownSecs = [0, 3, 5, 10].includes(saved.countdown) ? saved.countdown : 0;
 let room = normRoom(saved.room);
@@ -85,7 +92,9 @@ conn
     // The iPad's finger moved the text: pause, leave voice tracking, and follow it.
     manual();
     if (cd) cancelCountdown();
-    sendPlayback({ playing: false, pos: m.pos, ease: 0 });
+    // The iPad reports its finger position ~25 times a second. Glide between reports (a short ease) instead of snapping
+    // to each one, or the preview sits still and then jumps while the iPad itself moves smoothly.
+    sendPlayback({ playing: false, pos: m.pos, ease: 90 });
   })
   .on('playback', (m) => {
     model = { playing: m.playing, wpm: m.wpm, pos: m.pos, t: m.t, ease: m.ease };
@@ -382,7 +391,7 @@ function syncSettingInputs() {
     $(k).value = settings[k];
     $(k + 'Out').textContent = fmt(settings[k]);
   }
-  for (const k of ['mirror', 'flip', 'marker', 'focusDim', 'touch']) $(k).checked = settings[k];
+  for (const k of ['mirror', 'flip', 'marker', 'touch']) $(k).checked = settings[k];
 }
 for (const [k, fmt] of Object.entries(NUM)) {
   $(k).addEventListener('input', () => {
@@ -391,7 +400,7 @@ for (const [k, fmt] of Object.entries(NUM)) {
     pushSettings();
   });
 }
-for (const k of ['mirror', 'flip', 'marker', 'focusDim', 'touch']) {
+for (const k of ['mirror', 'flip', 'marker', 'touch']) {
   $(k).addEventListener('change', () => {
     settings = { ...settings, [k]: $(k).checked };
     pushSettings();
