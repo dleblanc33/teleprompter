@@ -112,6 +112,9 @@ kbd { background:#2a2e34; border:1px solid var(--line); border-bottom-width:2px;
 .libItem .meta { color:var(--muted); font-size:12px; }
 .libItem .more { padding:2px 9px; background:none; border-color:transparent; color:var(--muted); font-size:16px; line-height:1.2; }
 .libItem .more:hover { background:#343a42; color:var(--text); }
+.libItem.dragging { opacity:.4; }
+.libItem.dropTarget { background:#3a2f66; outline:2px dashed var(--yellow); outline-offset:-2px; }
+#libCrumbs button.dropTarget { background:#3a2f66; color:var(--text); outline:2px dashed var(--yellow); }
 .libEmpty { color:var(--muted); font-size:13px; padding:26px 18px; text-align:center; }
 #libMsg { padding:6px 18px 0; min-height:1.2em; }
 .libSave { display:flex; gap:6px; padding:10px 18px 16px; border-top:1px solid var(--line); margin-top:6px; }
