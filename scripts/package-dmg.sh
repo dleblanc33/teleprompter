@@ -12,6 +12,13 @@ MOUNT=""
 cleanup() { [ -n "$MOUNT" ] && hdiutil detach "$MOUNT" -quiet -force 2>/dev/null || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 
+# Finder finds the new disk image by its name, so an installer that is already open on this Mac (same name) would
+# get the layout instead, and the new one would be left without it.
+if [ -e "/Volumes/$VOL" ]; then
+  echo "A \"$VOL\" disk image is already open. Eject it in Finder, then run this again."
+  exit 1
+fi
+
 SRC="$WORK/src"
 APP="$SRC/ScreenCue Prompter.app"
 mkdir -p "$SRC/.background"
@@ -68,7 +75,8 @@ tell application "Finder"
 end tell
 OSA
 then
-  echo "Could not lay out the window with Finder (allow it when macOS asks, then run again). Continuing without a custom layout."
+  echo "Could not lay out the window with Finder (allow it when macOS asks, then run again)."
+  exit 1
 fi
 sync
 sleep 2
