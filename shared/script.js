@@ -51,6 +51,69 @@ export function stripColorTags(text) {
   return String(text).replace(TAG, '');
 }
 
+/**
+ * Split script text into runs of text with the colour in effect: [{ text, color }], where color is a tag name
+ * ("yellow", "#ff8800") or null for the default colour. Tags are consumed; a tag applies until the next one.
+ */
+export function colorRuns(text) {
+  const src = String(text ?? '');
+  const runs = [];
+  let cur = null;
+  let last = 0;
+  const push = (t) => {
+    if (!t) return;
+    const tail = runs[runs.length - 1];
+    if (tail && tail.color === cur) tail.text += t;
+    else runs.push({ text: t, color: cur });
+  };
+  for (const m of src.matchAll(TAG)) {
+    push(src.slice(last, m.index));
+    const n = m[1].toLowerCase();
+    cur = n === '/' || n === 'white' ? null : n;
+    last = m.index + m[0].length;
+  }
+  push(src.slice(last));
+  return runs;
+}
+
+/** The tag that switches to `color` (null = back to the default). */
+export const colorTag = (color) => (color ? `{${color}}` : '{/}');
+
+/** Inverse of colorRuns: text with the fewest tags that give every run its colour. */
+export function runsToMarkup(runs) {
+  let cur = null;
+  let out = '';
+  for (const r of runs) {
+    if (!r.text) continue;
+    if (r.color !== cur) {
+      out += colorTag(r.color);
+      cur = r.color;
+    }
+    out += r.text;
+  }
+  return out;
+}
+
+/** How many visible characters (tags not counted) come before `offset` in the tagged text. */
+export const plainOffset = (markup, offset) => stripColorTags(String(markup).slice(0, offset)).length;
+
+/** The offset in the tagged text of the visible character number `plain` (a position at a tag sits before the tag). */
+export function markupOffset(markup, plain) {
+  const src = String(markup);
+  let seen = 0;
+  let last = 0;
+  for (const m of src.matchAll(TAG)) {
+    const len = m.index - last;
+    if (plain <= seen + len) return last + (plain - seen);
+    seen += len;
+    last = m.index + m[0].length;
+  }
+  return Math.min(src.length, last + Math.max(0, plain - seen));
+}
+
+/** The CSS colour for a tag name (null for the default). */
+export const cssColor = (name) => (name ? COLORS[name] ?? name : null);
+
 /** The last colour tag in `text` (e.g. "{yellow}" or "{/}"), or null if there is none. */
 export function lastColorTag(text) {
   let last = null;

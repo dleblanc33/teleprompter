@@ -107,7 +107,7 @@ Press **Scripts** above the script box to open a popup of your saved scripts. Fo
 
 ### Coloring parts of the script (e.g. one color per speaker)
 
-Use the **Color** buttons above the script box. With text selected, the color applies to the selection. With nothing selected, it applies to the paragraph where the cursor is. **Plain** removes colors the same way.
+The script box shows the words in their colors, as the display will. Tick **Show codes** (top right of the box) to see and edit the color codes themselves, like `{yellow}...{/}`; it is the same text either way, and your cursor stays where it was when you switch. Use the **Color** buttons above the script box. With text selected, the color applies to the selection. With nothing selected, it applies to the paragraph where the cursor is. **Plain** removes colors the same way.
 
 The buttons write simple tags into the script, which you can also type by hand: `{yellow}Host line.{/}` and `{cyan}Guest line.{/}`. A tag applies until the next tag, `{/}` returns to white, and `{#ff8800}` style hex colors work. Colors: yellow, cyan, green, orange, pink, red, blue, purple. The tags never show on the iPad and don't affect word counts or voice tracking.
 

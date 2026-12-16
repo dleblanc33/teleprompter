@@ -24,7 +24,7 @@ main { display:grid; grid-template-columns: minmax(320px, 1fr) minmax(420px, 520
 #left, #right { display:flex; flex-direction:column; gap:10px; min-height:0; }
 #right { overflow-y:auto; padding-right:4px; }
 .bar { display:flex; align-items:center; gap:10px; }
-textarea { flex:1; min-height:200px; resize:none; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:14px; font:16px/1.5 Calibri, Arial, Helvetica, sans-serif; }
+textarea, #scriptRich { flex:1; min-height:200px; resize:none; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:14px; font:16px/1.5 Calibri, Arial, Helvetica, sans-serif; }
 .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:8px; }
 .urls div { margin:2px 0; font-family:ui-monospace, Menlo, monospace; font-size:13px; color:var(--text); word-break:break-all; }
 #previewBox { flex:none; align-self:center; background:#000; box-shadow:0 0 0 1px var(--line); border-radius:6px; overflow:hidden; position:relative; }
@@ -162,3 +162,13 @@ input[type=text]:focus-visible, input:not([type]):focus-visible, select:focus-vi
 /* The script box shows no outline at all while you type (the blinking cursor is enough). */
 textarea:focus, textarea:focus-visible { outline:none; box-shadow:none; }
 input[type=checkbox] { accent-color:var(--accent); }
+
+/* The colored script editor sits where the text box does, and looks the same. */
+[hidden] { display:none !important; }
+#scriptRich { overflow-y:auto; white-space:pre-wrap; overflow-wrap:anywhere; cursor:text; }
+#scriptRich[data-empty]::before { content:attr(data-placeholder); color:var(--muted); pointer-events:none; }
+#scriptRich:focus, #scriptRich:focus-visible { outline:none; box-shadow:none; }
+.swatchBar { display:flex; align-items:center; gap:14px; }
+.swatchBar .swatches { flex:1; min-width:0; }
+.codeSwitch { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:12px; white-space:nowrap; cursor:pointer; }
+.codeSwitch input { margin:0; }

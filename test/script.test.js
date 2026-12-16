@@ -106,3 +106,48 @@ test('lastColorTag finds the colour in effect', () => {
   assert.equal(lastColorTag('a {yellow}b {/}c {Cyan}d'), '{Cyan}');
   assert.equal(lastColorTag('no tags {nope}'), null);
 });
+
+import { colorRuns, runsToMarkup, cssColor, colorTag } from '../shared/script.js';
+
+test('colorRuns / runsToMarkup: colours round-trip and keep the same words and colours', () => {
+  const cases = [
+    'plain text only',
+    '{yellow}Hello{/} there',
+    'a {red}b c{/} d {#ff8800}e{/}',
+    '{blue}line one\n\nline two{/}\nafter',
+    '{yellow}x{red}y{/}z',
+    '{white}w{cyan}c{#abc}d',
+    'braces { stay } {notacolour} literal',
+    '',
+  ];
+  for (const t of cases) {
+    const again = runsToMarkup(colorRuns(t));
+    const a = parseScript(t), b = parseScript(again);
+    assert.deepEqual(b.words, a.words, `words for ${JSON.stringify(t)}`);
+    assert.equal(stripColorTags(again), stripColorTags(t).replace(/\{\/\}/g, ''), 'same visible text');
+  }
+  assert.deepEqual(colorRuns('a{red}b{/}c'), [{ text: 'a', color: null }, { text: 'b', color: 'red' }, { text: 'c', color: null }]);
+  assert.deepEqual(colorRuns('{white}x'), [{ text: 'x', color: null }], 'white is the default colour');
+  assert.deepEqual(colorRuns('{YELLOW}x'), [{ text: 'x', color: 'yellow' }], 'names are lower-cased');
+  assert.equal(runsToMarkup([{ text: 'a', color: 'red' }, { text: 'b', color: 'red' }, { text: 'c', color: null }]), '{red}ab{/}c');
+  assert.equal(cssColor('yellow'), '#ffd84d');
+  assert.equal(cssColor('#f80'), '#f80');
+  assert.equal(cssColor(null), null);
+  assert.equal(colorTag(null), '{/}');
+});
+
+import { plainOffset, markupOffset } from '../shared/script.js';
+test('plainOffset / markupOffset: count visible characters, ignoring colour tags', () => {
+  const t = '{yellow}Hello{/} world {red}!{/}';
+  assert.equal(plainOffset(t, 0), 0);
+  assert.equal(plainOffset(t, 8), 0); // right after {yellow}
+  assert.equal(plainOffset(t, 13), 5); // after "Hello"
+  assert.equal(plainOffset(t, t.length), 'Hello world !'.length);
+  assert.equal(markupOffset(t, 0), 0);
+  assert.equal(markupOffset(t, 5), 13); // end of "Hello", before {/}
+  assert.equal(markupOffset(t, 6), 17); // after the space following {/}
+  assert.equal(markupOffset(t, 13), t.length - 3, 'before the closing {/}');
+  assert.equal(markupOffset(t, 99), t.length);
+  assert.equal(markupOffset('plain', 3), 3);
+  for (let p = 0; p <= 13; p++) assert.equal(plainOffset(t, markupOffset(t, p)), p, `round trip ${p}`);
+});
