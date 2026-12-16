@@ -271,7 +271,7 @@ function renderUrls() {
       d.onclick = () => { qrIndex = i; renderUrls(); };
     }
   });
-  add('Scan with the iPad camera (or type the address into Safari), then tap Tap to start.' + (info.https ? '' : ' HTTPS is off, so Safari will not allow wake lock: set Auto-Lock to Never, or run "npm run cert".'), 'muted small');
+  add('Scan with the camera of the device that will show the script (or type the address into its browser), then tap Tap to start.' + (info.https ? '' : ' HTTPS is off, so some devices (an iPad in Safari, for example) will not keep the screen awake: turn off its auto-lock, or run "npm run cert".'), 'muted small');
 }
 
 // ---- transport -------------------------------------------------------------
@@ -809,7 +809,7 @@ function openLibrary({ focusName = false } = {}) {
   const d = $('libDlg');
   if (!d.open) d.showModal();
   $('libName').value = curName;
-  libMsg('');
+  libMsg('Tip: drag a script or folder onto a folder to move it.');
   refreshLibrary();
   if (focusName) setTimeout(() => $('libName').focus(), 0);
 }
@@ -843,6 +843,57 @@ function goFolder(path) {
   renderLibrary();
 }
 
+// ---- drag and drop: drop a script or folder onto a folder, or onto the trail at the top, to move it ----
+let dragItem = null; // { kind: 'script', id, folder, name } or { kind: 'folder', path }
+function canDrop(item, target) {
+  if (!item) return false;
+  if (item.kind === 'script') return target !== (item.folder || '');
+  return target !== item.path && !target.startsWith(item.path + '/') && target !== parentOf(item.path); // not into itself, not where it already is
+}
+async function dropOn(target) {
+  const item = dragItem;
+  dragItem = null;
+  if (!canDrop(item, target)) return;
+  if (item.kind === 'script') {
+    try {
+      await libApi('PATCH', `/api/scripts/${item.id}`, { folder: target });
+      libMsg(`Moved “${item.name}” to ${target ? '“' + baseOf(target) + '”' : 'the top level'}.`);
+      refreshLibrary();
+    } catch (e) { libMsg(e.message, true); }
+  } else {
+    await applyFolderMove(item.path, joinPath(target, baseOf(item.path)));
+  }
+}
+function makeDropTarget(el, targetPath) {
+  el.addEventListener('dragover', (e) => {
+    if (!canDrop(dragItem, targetPath)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    el.classList.add('dropTarget');
+  });
+  el.addEventListener('dragleave', (e) => { if (!el.contains(e.relatedTarget)) el.classList.remove('dropTarget'); });
+  el.addEventListener('drop', (e) => {
+    e.preventDefault();
+    el.classList.remove('dropTarget');
+    dropOn(targetPath);
+  });
+}
+function makeDraggable(el, item) {
+  el.draggable = true;
+  el.addEventListener('dragstart', (e) => {
+    dragItem = item;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', item.name || item.path);
+    closeRowMenu();
+    setTimeout(() => el.classList.add('dragging'), 0);
+  });
+  el.addEventListener('dragend', () => {
+    dragItem = null;
+    el.classList.remove('dragging');
+    for (const x of document.querySelectorAll('#libDlg .dropTarget')) x.classList.remove('dropTarget');
+  });
+}
+
 function renderLibrary() {
   // breadcrumb
   const crumbs = $('libCrumbs');
@@ -852,7 +903,7 @@ function renderLibrary() {
     const el = document.createElement(here ? 'span' : 'button');
     el.textContent = label;
     if (here) el.className = 'here';
-    else el.addEventListener('click', () => goFolder(path));
+    else { el.addEventListener('click', () => goFolder(path)); makeDropTarget(el, path); }
     return el;
   };
   crumbs.append(mk('All scripts', '', parts.length === 0));
@@ -870,7 +921,7 @@ function renderLibrary() {
   const scripts = libData.scripts.filter((s) => (s.folder || '') === libFolder).sort((a, b) => b.updated - a.updated);
   const countIn = (f) => libData.scripts.filter((s) => (s.folder || '') === f || (s.folder || '').startsWith(f + '/')).length;
 
-  const row = (cls, icon, name, meta, onOpen, menuItems, title) => {
+  const row = (cls, icon, name, meta, onOpen, menuItems, title, drag, dropPath) => {
     const r = document.createElement('div');
     r.className = 'libItem ' + cls;
     r.tabIndex = 0;
@@ -894,6 +945,8 @@ function renderLibrary() {
     more.addEventListener('click', (e) => { e.stopPropagation(); showRowMenu(more, menuItems); });
     r.append(info, more);
     r.addEventListener('click', onOpen);
+    if (drag) makeDraggable(r, drag);
+    if (dropPath !== undefined) makeDropTarget(r, dropPath);
     r.addEventListener('keydown', (e) => { if (e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen(); } });
     box.append(r);
     return r;
@@ -905,14 +958,14 @@ function renderLibrary() {
       ['Rename', () => renameFolder(f)],
       ['Move to…', () => moveFolder(f)],
       ['Delete', () => deleteFolder(f), true],
-    ], `Open the folder “${baseOf(f)}”`);
+    ], `Open the folder “${baseOf(f)}”. Drop a script here to move it in.`, { kind: 'folder', path: f, name: baseOf(f) }, f);
   }
   for (const it of scripts) {
     row('script' + (it.id === curId ? ' cur' : ''), ICON.file, it.name, `${it.words} words · ${new Date(it.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`, () => openScript(it.id), [
       ['Rename', () => renameScript(it)],
       ['Move to…', () => moveScript(it)],
       ['Delete', () => deleteScript(it), true],
-    ], `Open “${it.name}”`);
+    ], `Open “${it.name}”. Drag it onto a folder to move it.`, { kind: 'script', id: it.id, folder: it.folder || '', name: it.name });
   }
   if (!subfolders.length && !scripts.length) {
     const d = document.createElement('div');
