@@ -220,4 +220,6 @@ input[type=checkbox] { accent-color:var(--accent); }
 #macBtn.on { border-color:var(--accent-hi); color:var(--accent-text); }
 #version .verTitle { color:var(--text); font-size:14px; font-weight:600; margin-bottom:1px; }
 
-#macBtn { margin-right:18px; }
+/* the same wide gap (42px with the header's own 10px) on both sides of the Room box */
+#macBtn { margin-right:32px; }
+header .menu { margin-left:32px; }
