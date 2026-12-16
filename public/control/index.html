@@ -44,8 +44,6 @@
       <a id="docChip" class="docChip" hidden target="_blank" rel="noopener"></a>
       <button id="docSync" class="tiny" hidden title="Check the Google Doc for changes now">Sync now</button>
       <div class="spacer"></div>
-      <label class="btn">Import .txt<input id="file" type="file" accept=".txt,text/plain" hidden></label>
-      <button id="clear">Clear</button>
     </div>
     <div class="swatchBar">
       <div class="swatches" id="swatches" title="Color part of the script, e.g. one color per speaker"></div>
@@ -152,6 +150,7 @@
   <div class="libHead"><h3>Scripts</h3><span class="spacer"></span>
     <button id="libMore" class="more" aria-label="Backup" title="Back up all scripts, or add scripts from a backup">⋯</button>
     <input id="libImportFile" type="file" accept=".json,application/json" hidden>
+    <input id="file" type="file" accept=".txt,text/plain" hidden>
     <button id="libClose" aria-label="Close" title="Close">✕</button></div>
   <div class="libBar">
     <nav id="libCrumbs" aria-label="Folder"></nav>

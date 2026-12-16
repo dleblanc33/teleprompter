@@ -1,6 +1,6 @@
 {
   "name": "teleprompter",
-  "version": "1.20.2",
+  "version": "1.20.3",
   "description": "Web teleprompter: iPad display + computer controller, synced over WebSockets",
   "type": "module",
   "private": true,
