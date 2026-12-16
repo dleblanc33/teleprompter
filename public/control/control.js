@@ -914,7 +914,7 @@ $('scriptName').addEventListener('dblclick', () => {
   input.className = 'nameEdit';
   input.maxLength = 100;
   input.value = named ? curName : '';
-  input.placeholder = named ? 'Script name' : 'Name this script to save it';
+  input.placeholder = 'Script name';
   input.setAttribute('aria-label', 'Script name');
   el.replaceChildren(input);
   input.focus();
