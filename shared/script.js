@@ -24,7 +24,7 @@ export function tokenizeSpeech(text) {
   return out;
 }
 
-/** Named colours usable as {yellow} ... {/} in a script (tuned to read well on black). */
+/** Named colors usable as {yellow} ... {/} in a script (tuned to read well on black). */
 export const COLORS = Object.freeze({
   white: '#ffffff',
   yellow: '#ffd84d',
@@ -37,23 +37,23 @@ export const COLORS = Object.freeze({
   purple: '#c99bff',
 });
 
-// {name}, {#rgb}, {#rrggbb}, or {/} (back to the default colour). Anything else stays literal text.
+// {name}, {#rgb}, {#rrggbb}, or {/} (back to the default color). Anything else stays literal text.
 const TAG = new RegExp(`\\{(\\/|${Object.keys(COLORS).join('|')}|#[0-9a-f]{6}|#[0-9a-f]{3})\\}`, 'gi');
 
 const tagColor = (name) => {
   const n = name.toLowerCase();
-  if (n === '/' || n === 'white') return null; // default colour
+  if (n === '/' || n === 'white') return null; // default color
   return COLORS[n] ?? n;
 };
 
-/** Remove colour tags (used when re-colouring a selection). */
+/** Remove color tags (used when re-coloring a selection). */
 export function stripColorTags(text) {
   return String(text).replace(TAG, '');
 }
 
 /**
- * Split script text into runs of text with the colour in effect: [{ text, color }], where color is a tag name
- * ("yellow", "#ff8800") or null for the default colour. Tags are consumed; a tag applies until the next one.
+ * Split script text into runs of text with the color in effect: [{ text, color }], where color is a tag name
+ * ("yellow", "#ff8800") or null for the default color. Tags are consumed; a tag applies until the next one.
  */
 export function colorRuns(text) {
   const src = String(text ?? '');
@@ -79,7 +79,7 @@ export function colorRuns(text) {
 /** The tag that switches to `color` (null = back to the default). */
 export const colorTag = (color) => (color ? `{${color}}` : '{/}');
 
-/** Inverse of colorRuns: text with the fewest tags that give every run its colour. */
+/** Inverse of colorRuns: text with the fewest tags that give every run its color. */
 export function runsToMarkup(runs) {
   let cur = null;
   let out = '';
@@ -136,10 +136,10 @@ export function diffPlain(oldMarkup, newMarkup) {
   return { start: p, end: b.length - s };
 }
 
-/** The CSS colour for a tag name (null for the default). */
+/** The CSS color for a tag name (null for the default). */
 export const cssColor = (name) => (name ? COLORS[name] ?? name : null);
 
-/** The last colour tag in `text` (e.g. "{yellow}" or "{/}"), or null if there is none. */
+/** The last color tag in `text` (e.g. "{yellow}" or "{/}"), or null if there is none. */
 export function lastColorTag(text) {
   let last = null;
   for (const m of String(text).matchAll(TAG)) last = m[0];
@@ -154,7 +154,7 @@ export function lastColorTag(text) {
  *              [bracketed stage directions] are displayed but not matched
  *  lines:      source lines {start,end,blank}
  *  paragraphs: blocks of non-blank lines {start,end} (word index range)
- * A colour tag applies from that point until the next tag, across lines and paragraphs.
+ * A color tag applies from that point until the next tag, across lines and paragraphs.
  */
 export function parseScript(text) {
   const src = String(text ?? '').replace(/\r\n?/g, '\n');
@@ -173,7 +173,7 @@ export function parseScript(text) {
       inBracket = false;
       continue;
     }
-    // Split into words, pulling colour tags out of each (a tag may touch a word: {red}Hello{/}).
+    // Split into words, pulling color tags out of each (a tag may touch a word: {red}Hello{/}).
     const parts = [];
     for (const tok of raw.split(/\s+/).filter(Boolean)) {
       let textPart = '';
@@ -195,7 +195,7 @@ export function parseScript(text) {
       }
       if (textPart) parts.push({ text: textPart, color: startColor });
     }
-    if (!parts.length) continue; // a line holding only colour tags takes no space
+    if (!parts.length) continue; // a line holding only color tags takes no space
 
     if (!inPara) {
       paragraphs.push({ start: words.length, end: words.length });
@@ -239,7 +239,7 @@ export function paragraphIndexAt(parsed, pos) {
  * Target position for a paragraph jump.
  * Back: start of the current paragraph, or the previous one if already at/near its start.
  * Forward: start of the next paragraph (or end of script).
- * `anchor` maps a paragraph's first word to the position to land on, so the caller can centre
+ * `anchor` maps a paragraph's first word to the position to land on, so the caller can center
  * the paragraph's first line at the reading line (default: the word itself).
  */
 export function paragraphJump(parsed, pos, dir, anchor = (w) => w) {

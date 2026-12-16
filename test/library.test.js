@@ -122,7 +122,7 @@ test('migrateLegacyData copies scripts, window and certs once, never overwrites,
 
 import { cleanFolder } from '../server/library.js';
 
-test('cleanFolder: normalises paths, refuses tricks', () => {
+test('cleanFolder: normalizes paths, refuses tricks', () => {
   assert.equal(cleanFolder(''), '');
   assert.equal(cleanFolder(undefined), '');
   assert.equal(cleanFolder('  Sermons /  2026 '), 'Sermons/2026');

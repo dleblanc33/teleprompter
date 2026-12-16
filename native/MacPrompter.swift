@@ -1,5 +1,5 @@
 // ScreenCue Mac Prompter: a tiny native window for reading the script right under the MacBook's camera.
-// It has no title bar, opens top and centre of the screen with the camera, stays on top of every app (and of
+// It has no title bar, opens top and center of the screen with the camera, stays on top of every app (and of
 // full-screen apps), and shows the page the ScreenCue server gives it (/macprompter?room=CODE).
 // Built by scripts/build-helper.sh; the server starts it (server/machelper.js) when you press "Open Mac prompter".
 //
@@ -128,7 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     return NSScreen.main ?? NSScreen.screens.first
   }
 
-  /// Top and centre, directly below the menu bar (on a MacBook with a notch that is directly below the camera).
+  /// Top and center, directly below the menu bar (on a MacBook with a notch that is directly below the camera).
   func defaultOrigin() -> NSPoint {
     guard let s = cameraScreen() else { return .zero }
     let menuBar = max(s.safeAreaInsets.top, s.frame.maxY - s.visibleFrame.maxY)
@@ -218,7 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
       "level": panel.level.rawValue, "visible": panel.isVisible,
       "screenW": s?.frame.width ?? 0, "screenH": s?.frame.height ?? 0, "screenX": s?.frame.origin.x ?? 0, "screenY": s?.frame.origin.y ?? 0,
       "gapFromTop": (s?.frame.maxY ?? 0) - f.maxY,
-      "offCentre": f.midX - (s?.frame.midX ?? 0),
+      "offCenter": f.midX - (s?.frame.midX ?? 0),
     ]
     web.takeSnapshot(with: nil) { image, _ in
       if let tiff = image?.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {

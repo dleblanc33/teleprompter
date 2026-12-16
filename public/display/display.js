@@ -245,14 +245,14 @@ document.addEventListener('touchmove', (e) => {
   drag.samples.push({ t: now, y: yc });
   while (drag.samples.length > 2 && now - drag.samples[0].t > 120) drag.samples.shift();
 }, { passive: true });
-const endDrag = (cancelled) => {
+const endDrag = (canceled) => {
   if (!drag) return;
   const { moved, samples } = drag;
   drag = null;
   if (!moved) return;
   sendScrub(prompter.cur, true);
   // a quick flick keeps going
-  if (!cancelled && samples.length >= 2) {
+  if (!canceled && samples.length >= 2) {
     const a = samples[0];
     const b = samples[samples.length - 1];
     const dt = (b.t - a.t) / 1000;

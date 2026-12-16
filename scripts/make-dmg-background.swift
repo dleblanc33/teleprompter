@@ -34,7 +34,7 @@ func text(_ s: String, _ x: CGFloat, _ y: CGFloat, size: CGFloat, weight: NSFont
   if center { str.draw(in: NSRect(x: 0, y: y, width: W, height: size * 1.6)) } else { str.draw(at: NSPoint(x: x, y: y)) }
 }
 
-// Coordinates are bottom-up. The two icons are centred 185 from the top, at x = 190 and 570, and the help page
+// Coordinates are bottom-up. The two icons are centered 185 from the top, at x = 190 and 570, and the help page
 // icon at (190, 385) (see package-dmg.sh).
 text("Install ScreenCue Prompter", 0, H - 66, size: 32, weight: .bold, color: ink, center: true)
 text("1. Drag the app onto the Applications folder", 0, H - 98, size: 17, color: ink.withAlphaComponent(0.7), center: true)

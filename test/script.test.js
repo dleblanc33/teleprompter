@@ -59,9 +59,9 @@ test('hashText is stable and sensitive to changes', () => {
   assert.notEqual(hashText(''), hashText(' '));
 });
 
-test('paragraph jumps can land on a custom anchor (centre of the first line)', () => {
+test('paragraph jumps can land on a custom anchor (center of the first line)', () => {
   const p = parseScript(SCRIPT);
-  const anchor = (w) => w + 2; // pretend the first line's centre is 2 words in
+  const anchor = (w) => w + 2; // pretend the first line's center is 2 words in
   assert.equal(paragraphJump(p, 0, 1, anchor), 6); // next paragraph starts at 4 -> 6
   // standing exactly on a paragraph's anchor, back goes to the PREVIOUS paragraph, not the same one
   assert.equal(paragraphJump(p, 6, -1, anchor), 2);
@@ -70,7 +70,7 @@ test('paragraph jumps can land on a custom anchor (centre of the first line)', (
   assert.equal(paragraphJump(p, 13, 1, anchor), p.words.length);
 });
 
-test('colour tags: removed from text, recorded per word, persist until changed', () => {
+test('color tags: removed from text, recorded per word, persist until changed', () => {
   const p = parseScript('Plain start.\n\n{yellow}Alice says hello.\n\n{cyan}Bob replies {/}and then plain.');
   const w = p.words.map((x) => [x.text, x.color]);
   assert.deepEqual(w[0], ['Plain', null]);
@@ -82,7 +82,7 @@ test('colour tags: removed from text, recorded per word, persist until changed',
   assert.equal(p.paragraphs.length, 3);
 });
 
-test('colour tags touching words, hex colours, and tag-only lines', () => {
+test('color tags touching words, hex colors, and tag-only lines', () => {
   const p = parseScript('{#ff8800}Hot{/}cold\n{red}\nlast');
   assert.deepEqual(p.words.map((x) => [x.text, x.color]), [['Hotcold', '#ff8800'], ['last', COLORS.red]]);
   // tag-only lines take no space and do not split paragraphs
@@ -90,11 +90,11 @@ test('colour tags touching words, hex colours, and tag-only lines', () => {
   assert.equal(p.lines.filter((l) => l.blank).length, 0);
 });
 
-test('unknown tags stay literal; colours do not change matching tokens or word counts', () => {
+test('unknown tags stay literal; colors do not change matching tokens or word counts', () => {
   const plain = parseScript('hello brave new world');
-  const coloured = parseScript('{green}hello brave{/} {blue}new world{/}');
-  assert.equal(coloured.words.length, plain.words.length);
-  assert.deepEqual(coloured.tokens.map((t) => t.norm), plain.tokens.map((t) => t.norm));
+  const colored = parseScript('{green}hello brave{/} {blue}new world{/}');
+  assert.equal(colored.words.length, plain.words.length);
+  assert.deepEqual(colored.tokens.map((t) => t.norm), plain.tokens.map((t) => t.norm));
   assert.equal(parseScript('{notacolor} x').words[0].text, '{notacolor}');
 });
 
@@ -102,14 +102,14 @@ test('stripColorTags', () => {
   assert.equal(stripColorTags('{yellow}Hi {/}there{#fff}'), 'Hi there');
 });
 
-test('lastColorTag finds the colour in effect', () => {
+test('lastColorTag finds the color in effect', () => {
   assert.equal(lastColorTag('a {yellow}b {/}c {Cyan}d'), '{Cyan}');
   assert.equal(lastColorTag('no tags {nope}'), null);
 });
 
 import { colorRuns, runsToMarkup, cssColor, colorTag } from '../shared/script.js';
 
-test('colorRuns / runsToMarkup: colours round-trip and keep the same words and colours', () => {
+test('colorRuns / runsToMarkup: colors round-trip and keep the same words and colors', () => {
   const cases = [
     'plain text only',
     '{yellow}Hello{/} there',
@@ -117,7 +117,7 @@ test('colorRuns / runsToMarkup: colours round-trip and keep the same words and c
     '{blue}line one\n\nline two{/}\nafter',
     '{yellow}x{red}y{/}z',
     '{white}w{cyan}c{#abc}d',
-    'braces { stay } {notacolour} literal',
+    'braces { stay } {notacolor} literal',
     '',
   ];
   for (const t of cases) {
@@ -127,7 +127,7 @@ test('colorRuns / runsToMarkup: colours round-trip and keep the same words and c
     assert.equal(stripColorTags(again), stripColorTags(t).replace(/\{\/\}/g, ''), 'same visible text');
   }
   assert.deepEqual(colorRuns('a{red}b{/}c'), [{ text: 'a', color: null }, { text: 'b', color: 'red' }, { text: 'c', color: null }]);
-  assert.deepEqual(colorRuns('{white}x'), [{ text: 'x', color: null }], 'white is the default colour');
+  assert.deepEqual(colorRuns('{white}x'), [{ text: 'x', color: null }], 'white is the default color');
   assert.deepEqual(colorRuns('{YELLOW}x'), [{ text: 'x', color: 'yellow' }], 'names are lower-cased');
   assert.equal(runsToMarkup([{ text: 'a', color: 'red' }, { text: 'b', color: 'red' }, { text: 'c', color: null }]), '{red}ab{/}c');
   assert.equal(cssColor('yellow'), '#ffd84d');
@@ -137,7 +137,7 @@ test('colorRuns / runsToMarkup: colours round-trip and keep the same words and c
 });
 
 import { plainOffset, markupOffset } from '../shared/script.js';
-test('plainOffset / markupOffset: count visible characters, ignoring colour tags', () => {
+test('plainOffset / markupOffset: count visible characters, ignoring color tags', () => {
   const t = '{yellow}Hello{/} world {red}!{/}';
   assert.equal(plainOffset(t, 0), 0);
   assert.equal(plainOffset(t, 8), 0); // right after {yellow}
@@ -153,7 +153,7 @@ test('plainOffset / markupOffset: count visible characters, ignoring colour tags
 });
 
 import { diffPlain } from '../shared/script.js';
-test('diffPlain: finds the recoloured words, or where the text changed', () => {
+test('diffPlain: finds the recolored words, or where the text changed', () => {
   assert.equal(diffPlain('a b c', 'a b c'), null);
   // color only: the words whose color changed (positions are visible characters)
   assert.deepEqual(diffPlain('Alpha bravo charlie', 'Alpha bravo {red}charlie{/}'), { start: 12, end: 19 });
