@@ -17,10 +17,11 @@ export class Prompter {
     root.classList.add('tp-root');
     root.innerHTML =
       '<div class="tp-wrap"><div class="tp-inner"><div class="tp-text"></div></div>' +
-      '<div class="tp-marker"><i></i></div><div class="tp-count"></div></div>';
+      '<div class="tp-dim"></div><div class="tp-marker"><i></i></div><div class="tp-count"></div></div>';
     this.wrap = root.querySelector('.tp-wrap');
     this.inner = root.querySelector('.tp-inner');
     this.text = root.querySelector('.tp-text');
+    this.dim = root.querySelector('.tp-dim');
     this.marker = root.querySelector('.tp-marker');
     this.countEl = root.querySelector('.tp-count');
 
@@ -145,6 +146,16 @@ export class Prompter {
     this.wrap.style.transform = `scale(${mx}, ${fy})`;
     this.marker.style.top = s.readLine * h + 'px';
     this.marker.classList.toggle('on', !!s.marker);
+    // Focus dim: the script above and below the reading line is darkened, with a clear band (about one line each
+    // way) and a soft ramp, so the eyes are drawn to the line being read. Inside .tp-wrap, so it follows mirror/flip.
+    const lineH = s.fontSize * s.lineHeight;
+    const readY = s.readLine * h;
+    const band = lineH * 0.9;
+    const ramp = lineH * 2.2;
+    const a = s.dimOpacity;
+    const px = (v) => Math.max(0, Math.round(v * 10) / 10) + 'px';
+    this.dim.style.display = s.focusDim ? 'block' : 'none';
+    this.dim.style.background = `linear-gradient(to bottom, rgba(0,0,0,${a}) 0, rgba(0,0,0,${a}) ${px(readY - band - ramp)}, rgba(0,0,0,0) ${px(readY - band)}, rgba(0,0,0,0) ${px(readY + band)}, rgba(0,0,0,${a}) ${px(readY + band + ramp)}, rgba(0,0,0,${a}) 100%)`;
     this._lastY = NaN;
   }
 
