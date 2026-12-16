@@ -300,7 +300,11 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
           const b = await readJson(req, 5000);
           return json(200, { path: library.renameFolder(b.from, b.to) });
         }
-        if (req.method === 'DELETE') return library.removeFolder(u.searchParams.get('path')) ? json(200, { ok: true }) : json(404, { error: 'Folder not found.' });
+        if (req.method === 'DELETE') {
+          // contents=DELETE: also delete the scripts inside (the app asks the person to type the word first)
+          const withContents = u.searchParams.get('contents') === 'DELETE';
+          return json(200, { ok: true, ...library.removeFolder(u.searchParams.get('path'), { contents: withContents }) });
+        }
         return json(405, { error: 'Method not allowed.' });
       })().catch((e) => json(e.status || 500, { error: e.message || 'Server error.' }));
       return;
