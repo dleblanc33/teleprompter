@@ -574,7 +574,7 @@ const voice = new VoiceFollower({
   },
   onStatus: (s) => renderVoice(s),
   onLevel: (l) => { $('meterFill').style.width = Math.round(l * 100) + '%'; },
-  onMic: (label) => setMicLabel(label),
+  onMic: (label) => { rememberMic(label); setMicLabel(label); },
 });
 voice.setScript(parsed.tokens.map((t) => t.norm));
 
@@ -592,6 +592,21 @@ function setMicLabel(label, note = '') {
   el.classList.toggle('muted', !name || !!note);
   el.title = name ? `${label}${note ? ' (' + note + ')' : ''}. Chrome's speech recognizer uses its selected microphone: change it in Chrome's microphone setting or the Mac's Sound input.` : '';
 }
+// The name of the microphone Chrome really opened last time. Chrome's own microphone choice can differ from
+// the Mac's default input, and only an open microphone reports it, so keep it for when voice tracking is off.
+const MIC_STORE = 'tp.micLabel';
+const micKey = (label) => String(label || '').replace(/^Default\s*-\s*/i, '').trim().toLowerCase();
+function rememberMic(label) {
+  if (!label || label === 'unavailable' || label === 'default microphone') return;
+  try { localStorage.setItem(MIC_STORE, label); } catch { /* ignore */ }
+}
+function rememberedMic(inputs) {
+  let last = '';
+  try { last = localStorage.getItem(MIC_STORE) || ''; } catch { /* ignore */ }
+  // "Default - …" means Chrome follows the Mac's default input, so the current default is the right answer.
+  if (!last || /^Default\s*-/i.test(last)) return null;
+  return inputs.find((d) => d.deviceId !== 'default' && micKey(d.label) === micKey(last)) || null; // still plugged in
+}
 // With microphone permission already granted, the device names are available without opening the mic.
 async function refreshMicName() {
   try {
@@ -599,7 +614,7 @@ async function refreshMicName() {
     if (perm.state === 'denied') return setMicMessage('Blocked in Chrome. Allow the microphone for this page.');
     if (perm.state !== 'granted') return setMicMessage('Shown once voice tracking is first turned on');
     const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
-    const def = inputs.find((d) => d.deviceId === 'default') || inputs[0];
+    const def = rememberedMic(inputs) || inputs.find((d) => d.deviceId === 'default') || inputs[0];
     if (def) setMicLabel(def.label);
     else setMicMessage('No microphone found');
   } catch {
