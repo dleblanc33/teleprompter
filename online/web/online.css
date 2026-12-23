@@ -1,0 +1,9 @@
+/* Online version only: room for the longer room code, and the link to the Mac app. */
+.room input { width: 10em; }
+#macLink { white-space: nowrap; text-decoration: none; }
+.onlineNote { margin: 0; padding: 8px 14px 0; }
+@media (max-width: 860px) {
+  main { grid-template-columns: minmax(0, 1fr); height: auto; }
+  #right { overflow: visible; padding-right: 0; order: -1; }
+  .grid { grid-template-columns: repeat(2, 1fr); }
+}

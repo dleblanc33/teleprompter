@@ -1,0 +1,20 @@
+{
+  "name": "teleprompter-online",
+  "private": true,
+  "type": "module",
+  "description": "The online version of ScreenCue Prompter, at lxblanc.com/teleprompter",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && wrangler dev --port 8799 --host localhost:8799",
+    "test": "node build.mjs && node --test checks/online.mjs",
+    "deploy": "node build.mjs && wrangler deploy"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "wrangler": "^4.177.0",
+    "ws": "^8.23.4"
+  }
+}

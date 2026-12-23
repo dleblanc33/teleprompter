@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "teleprompter",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-11",
+  "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "observability": { "enabled": true },
+  "workers_dev": false,
+  // The homepage at lxblanc.com belongs to the Cloudflare Pages project "lxblanc". This Worker takes only these two paths
+  // and must never claim lxblanc.com as a custom domain.
+  "routes": [
+    { "pattern": "lxblanc.com/teleprompter", "zone_name": "lxblanc.com" },
+    { "pattern": "lxblanc.com/teleprompter/*", "zone_name": "lxblanc.com" }
+  ]
+}
