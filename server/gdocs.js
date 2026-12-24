@@ -41,7 +41,7 @@ export function googleGet(url, { redirects = 5, timeoutMs = 15_000 } = {}) {
       return reject(new DocError('bad-link', 'That is not a valid address.'));
     }
     if (u.protocol !== 'https:' || !GOOGLE_HOST.test(u.hostname)) return reject(new DocError('network', 'Refusing to follow a link that is not on Google.'));
-    const req = https.get(u, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ScreenCuePrompter)', Accept: 'text/html,text/plain,*/*' }, timeout: timeoutMs }, (res) => {
+    const req = https.get(u, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Teleprompter)', Accept: 'text/html,text/plain,*/*' }, timeout: timeoutMs }, (res) => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
         res.resume();
         if (redirects <= 0) return reject(new DocError('network', 'Too many redirects.'));

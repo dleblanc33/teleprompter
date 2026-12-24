@@ -327,7 +327,7 @@ function renderVersion() {
   // two short lines instead of one long one that wraps: the name and version, then the build details
   const title = document.createElement('div');
   title.className = 'verTitle';
-  title.textContent = `ScreenCue Prompter ${b.version}`;
+  title.textContent = `Teleprompter ${b.version}`;
   const bits = [];
   if (b.commit) bits.push(`Build ${b.commit}`);
   if (b.built) {
@@ -810,7 +810,7 @@ $('checkUpdate').addEventListener('click', async () => {
         $('applyUpdate').hidden = false;
         return;
       }
-      updMsg(`Version ${r.latest} is available (you have ${r.current}). ${r.canInstall ? '' : (r.installReason || '') + ' '}Download it, quit the app, and drag ScreenCue Prompter onto Applications.`);
+      updMsg(`Version ${r.latest} is available (you have ${r.current}). ${r.canInstall ? '' : (r.installReason || '') + ' '}Download it, quit the app, and drag Teleprompter onto Applications.`);
       const a = $('releaseLink');
       a.href = r.url;
       a.hidden = false;
@@ -840,7 +840,7 @@ $('applyUpdate').addEventListener('click', async () => {
     if (!r.changed) return updMsg('Already up to date.');
     if (r.restarting) return updMsg(`Installing version ${r.version}. This window will close and the app will reopen in a few seconds. (macOS may ask again to let it control Chrome.)`);
     // Shown (in a dialog) once the page reloads, so it is not lost.
-    if (r.appRebuilt) sessionStorage.setItem('tp.notice', 'The update is installed and the ScreenCue Prompter Dock app was rebuilt. Quit the app from its Dock icon and open it again to use the new version.');
+    if (r.appRebuilt) sessionStorage.setItem('tp.notice', 'The update is installed and the Teleprompter Dock app was rebuilt. Quit the app from its Dock icon and open it again to use the new version.');
     else if (r.appError) sessionStorage.setItem('tp.notice', `The update is installed, but rebuilding the Dock app failed (${r.appError}). Run "bash scripts/build-app.sh" in the Teleprompter folder.`);
     if (r.restartNeeded && !info.supervised) {
       return updMsg('Updated. Stop the server (Ctrl-C) and start it again, then reload this page and the display.');
@@ -1611,7 +1611,7 @@ async function exportAll() {
     const r = await fetch('/api/export', { headers: { 'X-Requested-With': 'teleprompter' } });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
     const blob = await r.blob();
-    const name = (/filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '') || [])[1] || 'ScreenCue-Prompter-scripts.json';
+    const name = (/filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '') || [])[1] || 'Teleprompter-scripts.json';
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

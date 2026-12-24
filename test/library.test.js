@@ -100,24 +100,29 @@ test('app window endpoints: guarded, count works, bounds are validated, saved an
 
 import { migrateLegacyData } from '../server/library.js';
 
-test('migrateLegacyData copies scripts, window and certs once, never overwrites, never touches the old folder', () => {
+test('migrateLegacyData copies our files once, never overwrites, never touches the old folder', () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'tp-mig-'));
-  const oldDir = path.join(base, 'Teleprompter');
-  const newDir = path.join(base, 'ScreenCue Prompter');
-  fs.mkdirSync(path.join(oldDir, 'scripts'), { recursive: true });
-  fs.writeFileSync(path.join(oldDir, 'scripts', 'a.json'), '{"x":1}');
-  fs.writeFileSync(path.join(oldDir, 'window.json'), '{"w":1}');
-  fs.writeFileSync(path.join(oldDir, 'other-app.db'), 'not ours');
+  const first = path.join(base, 'Teleprompter');
+  const second = path.join(base, 'ScreenCue Prompter');
+  const newDir = path.join(base, 'lxblanc Teleprompter');
+  const legacy = [[second, ['scripts', 'folders.json', 'window.json']], [first, ['scripts', 'window.json']]];
+  for (const d of [first, second]) fs.mkdirSync(path.join(d, 'scripts'), { recursive: true });
+  fs.writeFileSync(path.join(first, 'scripts', 'stale.json'), '{"old":1}');
+  fs.writeFileSync(path.join(second, 'scripts', 'a.json'), '{"x":1}');
+  fs.writeFileSync(path.join(second, 'folders.json'), '["Sermons"]');
+  fs.writeFileSync(path.join(second, 'window.json'), '{"w":1}');
+  fs.writeFileSync(path.join(second, 'other-app.db'), 'not ours');
   fs.mkdirSync(newDir); // e.g. the welcome marker already created it
   fs.writeFileSync(path.join(newDir, 'window.json'), '{"w":2}');
-  const copied = migrateLegacyData(newDir, oldDir);
-  assert.deepEqual(copied, ['scripts']);
-  assert.equal(fs.readFileSync(path.join(newDir, 'scripts', 'a.json'), 'utf8'), '{"x":1}');
+  assert.deepEqual(migrateLegacyData(newDir, legacy), ['scripts', 'folders.json']);
+  assert.deepEqual(fs.readdirSync(path.join(newDir, 'scripts')), ['a.json']); // the newest folder only
   assert.equal(fs.readFileSync(path.join(newDir, 'window.json'), 'utf8'), '{"w":2}'); // kept
   assert.equal(fs.existsSync(path.join(newDir, 'other-app.db')), false);
-  assert.equal(fs.existsSync(path.join(oldDir, 'scripts', 'a.json')), true);
-  assert.deepEqual(migrateLegacyData(newDir, oldDir), []); // second run does nothing
-  assert.deepEqual(migrateLegacyData(newDir, path.join(base, 'missing')), []);
+  assert.equal(fs.existsSync(path.join(second, 'scripts', 'a.json')), true);
+  fs.rmSync(path.join(newDir, 'scripts'), { recursive: true });
+  assert.deepEqual(migrateLegacyData(newDir, legacy), []); // done once: nothing deleted comes back
+  assert.deepEqual(migrateLegacyData(path.join(base, 'fresh'), [[path.join(base, 'missing'), ['scripts']]]), []);
+  assert.deepEqual(migrateLegacyData(path.join(base, 'fresh'), [legacy[1]]), ['scripts']); // straight from the first version
 });
 
 import { cleanFolder } from '../server/library.js';
@@ -283,7 +288,7 @@ test('export and import: round trip, nothing is overwritten, bad files and bad e
   a.update(s1.id, { name: 'One', text: 'first text edited' });
   const s2 = a.create({ name: 'Two', text: 'second' });
   const bundle = JSON.parse(JSON.stringify(a.exportAll()));
-  assert.equal(bundle.format, 'screencue-prompter-scripts');
+  assert.equal(bundle.format, 'teleprompter-scripts');
   assert.equal(bundle.scripts.length, 2);
   assert.deepEqual(bundle.folders, ['Sermons', 'Sermons/2026']);
 
@@ -295,6 +300,8 @@ test('export and import: round trip, nothing is overwritten, bad files and bad e
   assert.ok(b.folders().includes('Sermons/2026'));
   // importing the same file again changes nothing
   assert.deepEqual(b.importBundle(bundle), { added: 0, skipped: 2, copies: 0, invalid: 0, folders: 0 });
+  // backups made before the app was renamed still open
+  assert.deepEqual(b.importBundle({ ...bundle, format: 'screencue-prompter-scripts' }), { added: 0, skipped: 2, copies: 0, invalid: 0, folders: 0 });
   assert.equal(b.list().length, 2);
   // a script that was edited here since: the backup version comes in as a separate copy
   b.update(s2.id, { name: 'Two', text: 'second, changed here' });
@@ -303,9 +310,9 @@ test('export and import: round trip, nothing is overwritten, bad files and bad e
   assert.equal(b.get(s2.id).text, 'second, changed here', 'the local one is untouched');
   assert.ok(b.list().some((x) => x.name === 'Two (imported)'));
   // refusals
-  assert.throws(() => b.importBundle({ format: 'other', scripts: [] }), /not a ScreenCue Prompter backup/);
-  assert.throws(() => b.importBundle(null), /not a ScreenCue Prompter backup/);
-  const messy = { format: 'screencue-prompter-scripts', scripts: [{ name: '', text: 'x' }, { name: 'ok', text: 5 }, { name: 'bad folder', text: 'x', folder: 'a/../b' }, { id: 'not-a-uuid', name: 'Fresh', text: 'fine', folder: 'New' }], folders: ['../etc', 'Good'] };
+  assert.throws(() => b.importBundle({ format: 'other', scripts: [] }), /not a Teleprompter backup/);
+  assert.throws(() => b.importBundle(null), /not a Teleprompter backup/);
+  const messy = { format: 'teleprompter-scripts', scripts: [{ name: '', text: 'x' }, { name: 'ok', text: 5 }, { name: 'bad folder', text: 'x', folder: 'a/../b' }, { id: 'not-a-uuid', name: 'Fresh', text: 'fine', folder: 'New' }], folders: ['../etc', 'Good'] };
   assert.deepEqual(b.importBundle(messy), { added: 1, skipped: 0, copies: 0, invalid: 3, folders: 1 });
   assert.ok(b.list().some((x) => x.name === 'Fresh' && x.folder === 'New'));
   assert.deepEqual(fs.readdirSync(b.dir).filter((f) => f.endsWith('.tmp')), []);
@@ -321,7 +328,7 @@ test('HTTP: export downloads a file, import merges it, search and history work, 
   await call('PUT', `/api/scripts/${made.id}`, { name: 'Doc', text: 'alpha beta gamma' });
   const exp = await call('GET', '/api/export');
   assert.equal(exp.status, 200);
-  assert.match(exp.headers.get('content-disposition'), /attachment; filename="ScreenCue-Prompter-scripts-\d{4}-\d{2}-\d{2}\.json"/);
+  assert.match(exp.headers.get('content-disposition'), /attachment; filename="Teleprompter-scripts-\d{4}-\d{2}-\d{2}\.json"/);
   const bundle = await exp.json();
   assert.equal(bundle.scripts[0].history.length, 1);
   assert.equal((await fetch(base + '/api/export')).status, 403, 'needs the header');

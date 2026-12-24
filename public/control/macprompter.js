@@ -234,7 +234,7 @@ export class MacPrompter {
     if (!win) {
       const left = Math.round((screen.availLeft || 0) + ((screen.availWidth || W) - W) / 2);
       const top = Math.round(screen.availTop || 0);
-      win = window.open('', 'screencue-mac-prompter', `popup=yes,width=${W},height=${H},left=${left},top=${top}`);
+      win = window.open('', 'teleprompter-mac', `popup=yes,width=${W},height=${H},left=${left},top=${top}`);
     }
     if (!win) return false;
     this.win = win;
@@ -277,7 +277,7 @@ export class MacPrompter {
   _build() {
     const win = this.win;
     const doc = win.document;
-    doc.title = 'ScreenCue Prompter';
+    doc.title = 'Teleprompter';
     doc.body.innerHTML = '';
     for (const href of ['/lib/prompter.css', '/control/macprompter.css']) {
       const l = doc.createElement('link');

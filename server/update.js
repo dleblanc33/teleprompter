@@ -182,7 +182,7 @@ export async function downloadVerified(url, dest, digest, get = httpGet) {
 const HELPER = `#!/bin/bash
 # Replaces the installed app with the staged update after the app has quit, then reopens it.
 APP="$1"; NEW="$2"; WORK="$3"; STAGE="$4"
-LOG="$HOME/Library/Logs/ScreenCue-Prompter-update.log"
+LOG="$HOME/Library/Logs/Teleprompter-update.log"
 exec >>"$LOG" 2>&1
 echo "--- update $(date)"
 sleep 1
@@ -215,7 +215,7 @@ export async function applyRelease(root, current, { fetchImpl = fetch, config = 
 
   const appPath = ctx.appPath;
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'tp-update-'));
-  const stage = path.join(path.dirname(appPath), `.screencue-update-${process.pid}`);
+  const stage = path.join(path.dirname(appPath), `.teleprompter-update-${process.pid}`);
   const mount = path.join(work, 'mnt');
   let mounted = false;
   try {
@@ -309,7 +309,7 @@ export async function applyUpdate(root) {
   // The Dock app is compiled from scripts/, so updating the files does not update the app: rebuild it.
   let appRebuilt = false;
   let appError = null;
-  if (process.platform === 'darwin' && ['ScreenCue Prompter.app', 'Teleprompter.app'].some((n) => fs.existsSync(path.join(root, n))) && needsAppRebuild(files)) {
+  if (process.platform === 'darwin' && ['Teleprompter.app', 'ScreenCue Prompter.app'].some((n) => fs.existsSync(path.join(root, n))) && needsAppRebuild(files)) {
     try {
       await run('bash', ['scripts/build-app.sh'], { cwd: root, timeout: 240_000 });
       appRebuilt = true;

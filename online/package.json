@@ -2,7 +2,7 @@
   "name": "teleprompter-online",
   "private": true,
   "type": "module",
-  "description": "The online version of ScreenCue Prompter, at lxblanc.com/teleprompter",
+  "description": "The online version of Teleprompter, at lxblanc.com/teleprompter",
   "engines": {
     "node": ">=22"
   },

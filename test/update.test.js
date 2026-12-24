@@ -227,10 +227,10 @@ test('installContext: only an installed, writable .app on macOS', () => {
   assert.equal(installContext('/Users/a/Projects/Teleprompter', 'darwin').eligible, false);
   assert.equal(installContext('/Applications/X.app/Contents/Resources/teleprompter', 'linux').eligible, false);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tp-ctx-'));
-  const root = path.join(dir, 'ScreenCue Prompter.app', 'Contents', 'Resources', 'teleprompter');
+  const root = path.join(dir, 'Teleprompter.app', 'Contents', 'Resources', 'teleprompter');
   const c = installContext(root, 'darwin');
   assert.equal(c.eligible, true);
-  assert.equal(c.appPath, path.join(dir, 'ScreenCue Prompter.app'));
+  assert.equal(c.appPath, path.join(dir, 'Teleprompter.app'));
   fs.chmodSync(dir, 0o555);
   try {
     if (process.getuid?.() !== 0) assert.equal(installContext(root, 'darwin').eligible, false);
@@ -296,8 +296,8 @@ test('checkRelease: a rate-limited 403 says so and when to retry', async () => {
 test('checkRelease prefers the versioned installer over the fixed-name copy', async () => {
   const base = 'https://github.com/dleblanc33/teleprompter/releases/download/v2.0.0/';
   const rel = { tag_name: 'v2.0.0', html_url: 'https://github.com/o/r', assets: [
-    { name: 'ScreenCue-Prompter.dmg', browser_download_url: base + 'ScreenCue-Prompter.dmg', digest: 'sha256:' + 'b'.repeat(64) },
-    { name: 'ScreenCue-Prompter-2.0.0-mac-arm64.dmg', browser_download_url: base + 'ScreenCue-Prompter-2.0.0-mac-arm64.dmg', digest: 'sha256:' + 'a'.repeat(64) },
+    { name: 'Teleprompter.dmg', browser_download_url: base + 'Teleprompter.dmg', digest: 'sha256:' + 'b'.repeat(64) },
+    { name: 'Teleprompter-2.0.0-mac-arm64.dmg', browser_download_url: base + 'Teleprompter-2.0.0-mac-arm64.dmg', digest: 'sha256:' + 'a'.repeat(64) },
   ] };
   const r = await checkRelease('1.0.0', { fetchImpl: async () => ({ ok: true, status: 200, json: async () => rel }) });
   assert.match(r.assetUrl, /2\.0\.0-mac-arm64\.dmg$/);

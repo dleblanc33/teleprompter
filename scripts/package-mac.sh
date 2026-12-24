@@ -1,12 +1,12 @@
 #!/bin/bash
-# Builds dist/ScreenCue-Prompter-<version>-mac-arm64.zip: a self-contained package (bundled Node) that
+# Builds dist/Teleprompter-<version>-mac-arm64.zip: a self-contained package (bundled Node) that
 # runs on Apple Silicon Macs with no installs. Usage: bash scripts/package-mac.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-STAGE="$WORK/ScreenCue Prompter"
+STAGE="$WORK/Teleprompter"
 mkdir -p "$STAGE/runtime"
 bash scripts/fetch-node.sh "$STAGE/runtime/node"
 
@@ -14,23 +14,23 @@ cp -R server shared public package.json package-lock.json Teleprompter.command E
 cp README.md "$STAGE/README.md"
 mkdir -p "$STAGE/scripts"
 cp scripts/app-start.sh scripts/app-stop.sh "$STAGE/scripts/"
-bash scripts/build-app.sh "$STAGE/ScreenCue Prompter.app" >/dev/null
+bash scripts/build-app.sh "$STAGE/Teleprompter.app" >/dev/null
 bash scripts/build-helper.sh "$STAGE/helper" >/dev/null
-[ -x "$STAGE/helper/ScreenCue Solo Mode.app/Contents/MacOS/ScreenCue Solo Mode" ] || { echo "The Solo Mode window was not built (is Swift installed?)"; exit 1; }
+[ -x "$STAGE/helper/Teleprompter Solo Mode.app/Contents/MacOS/Teleprompter Solo Mode" ] || { echo "The Solo Mode window was not built (is Swift installed?)"; exit 1; }
 (cd "$STAGE" && npm ci --omit=dev --silent)
 VERSION=$(node -p "require('./package.json').version")
 COMMIT=$(git describe --always --dirty 2>/dev/null || echo "")
 printf '{"commit":"%s","built":"%s"}\n' "$COMMIT" "$(date +%Y-%m-%d)" > "$STAGE/build.json"
-ZIP="dist/ScreenCue-Prompter-$VERSION-mac-arm64.zip"
+ZIP="dist/Teleprompter-$VERSION-mac-arm64.zip"
 cat > "$STAGE/READ ME FIRST.txt" <<'TXT'
-ScreenCue Prompter (Apple Silicon Macs)
+Teleprompter (Apple Silicon Macs)
 
 1. Unzip this folder anywhere (Desktop or Documents is fine).
 2. Double-click "Teleprompter.command". If macOS blocks it, open System Settings > Privacy & Security, scroll to
    Security and click "Open Anyway" (only needed the first time).
 3. Chrome opens the controller. Scan the QR code with the iPad camera.
 
-Or use "ScreenCue Prompter.app" in this folder instead (same "Open Anyway" step the first time): it starts the server and
+Or use "Teleprompter.app" in this folder instead (same "Open Anyway" step the first time): it starts the server and
 opens the controller in its own Chrome window. Drag it to the Dock. Keep it in this folder.
 
 To get updates from GitHub (instead of receiving a new zip): double-click "Enable-Updates.command" once
@@ -43,5 +43,5 @@ TXT
 
 mkdir -p dist
 rm -f "$ZIP"
-(cd "$WORK" && zip -qry "$OLDPWD/$ZIP" "ScreenCue Prompter")
+(cd "$WORK" && zip -qry "$OLDPWD/$ZIP" "Teleprompter")
 ls -lh "$ZIP"

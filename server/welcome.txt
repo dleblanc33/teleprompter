@@ -1,4 +1,4 @@
-Welcome to ScreenCue Prompter. This is a test script, and I am reading it out loud to check that everything works.
+Welcome to Teleprompter. This is a test script, and I am reading it out loud to check that everything works.
 
 [Pause here for two seconds. This bracketed line is dimmed, and voice tracking should skip it.]
 

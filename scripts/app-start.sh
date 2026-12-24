@@ -1,5 +1,5 @@
 #!/bin/bash
-# Used by ScreenCue Prompter.app. Starts the server in the background (or reuses one that is already
+# Used by Teleprompter.app. Starts the server in the background (or reuses one that is already
 # running) and prints "<port> started" or "<port> reused". On failure prints "ERROR <message>".
 cd "$(dirname "$0")/.." || { echo "ERROR cannot find the project folder"; exit 1; }
 PIDFILE="${TMPDIR:-/tmp}/teleprompter-app.pid"

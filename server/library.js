@@ -9,8 +9,12 @@ import { fileURLToPath } from 'node:url';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const MAX_TEXT = 500_000;
 
-const APP_DIR = 'ScreenCue Prompter';
-const LEGACY_APP_DIR = 'Teleprompter'; // the folder this app used before it was renamed
+const APP_DIR = 'lxblanc Teleprompter'; // not plain "Teleprompter": another program may use that folder, and so did our first versions
+// Folders this app used under its earlier names, newest first, and what each one can hold
+const LEGACY_APP_DIRS = [
+  ['ScreenCue Prompter', ['scripts', 'folders.json', 'window.json', 'certs', 'welcome-added', 'welcome-done']],
+  ['Teleprompter', ['scripts', 'window.json', 'certs']],
+];
 
 const appSupport = (name) => {
   const home = os.homedir();
@@ -25,24 +29,33 @@ export function defaultDataDir() {
 }
 
 /**
- * The app used to keep its data in "Teleprompter". Copy (never move: another program may use that
- * folder) the files that are ours into the new folder, once each, and never overwrite anything.
+ * Copy (never move) our files from the folder an earlier version used, once each, and never overwrite anything.
+ * Only the newest earlier folder counts: an older one may hold scripts that have since been changed or deleted.
  */
-export function migrateLegacyData(dataDir = defaultDataDir(), legacyDir = process.env.TP_DATA_DIR ? null : appSupport(LEGACY_APP_DIR)) {
-  if (!legacyDir || path.resolve(legacyDir) === path.resolve(dataDir) || !fs.existsSync(legacyDir)) return [];
+export function migrateLegacyData(dataDir = defaultDataDir(), legacy = process.env.TP_DATA_DIR ? [] : LEGACY_APP_DIRS.map(([name, items]) => [appSupport(name), items])) {
+  const [legacyDir, items] = legacy.find(([dir]) => dir && path.resolve(dir) !== path.resolve(dataDir) && fs.existsSync(dir)) || [];
+  // Done once, so a script deleted later can never come back from the old folder
+  const marker = path.join(dataDir, 'moved-in');
+  if (!legacyDir || fs.existsSync(marker)) return [];
   const copied = [];
-  for (const item of ['scripts', 'window.json', 'certs']) {
+  let failed = false;
+  for (const item of items) {
     const from = path.join(legacyDir, item);
     const to = path.join(dataDir, item);
     try {
       if (!fs.existsSync(from) || fs.existsSync(to)) continue;
       fs.mkdirSync(dataDir, { recursive: true });
-      fs.cpSync(from, to, { recursive: true, errorOnExist: true, force: false });
+      // Copied under another name first, so a copy that is cut short is never taken for a finished one
+      const part = `${to}.part`;
+      fs.rmSync(part, { recursive: true, force: true });
+      fs.cpSync(from, part, { recursive: true });
+      fs.renameSync(part, to);
       copied.push(item);
     } catch {
-      /* best effort: a failed copy must never stop the server from starting */
+      failed = true; /* best effort: a failed copy must never stop the server from starting; it is tried again next time */
     }
   }
+  if (!failed) try { fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(marker, ''); } catch { /* tried again next time */ }
   return copied;
 }
 
@@ -51,6 +64,8 @@ export function cleanName(n) {
   const s = n.replace(/\s+/g, ' ').trim();
   return s.length >= 1 && s.length <= 100 ? s : null;
 }
+
+const BACKUP_FORMATS = ['teleprompter-scripts', 'screencue-prompter-scripts']; // the second is what backups said before 1.24.0
 
 const countWords = (t) => (t.match(/\S+/g) || []).length;
 
@@ -246,7 +261,7 @@ export class ScriptLibrary {
   /** Everything, for a backup file: folders, scripts and each script's history. */
   exportAll() {
     return {
-      format: 'screencue-prompter-scripts',
+      format: 'teleprompter-scripts',
       formatVersion: 1,
       exported: new Date().toISOString(),
       folders: this.folders(),
@@ -259,8 +274,8 @@ export class ScriptLibrary {
    * one that differs comes in as a separate copy "(imported)". Returns counts.
    */
   importBundle(bundle) {
-    if (!bundle || typeof bundle !== 'object' || bundle.format !== 'screencue-prompter-scripts' || !Array.isArray(bundle.scripts)) {
-      throw Object.assign(new Error('That is not a ScreenCue Prompter backup file.'), { status: 400 });
+    if (!bundle || typeof bundle !== 'object' || !BACKUP_FORMATS.includes(bundle.format) || !Array.isArray(bundle.scripts)) {
+      throw Object.assign(new Error('That is not a Teleprompter backup file.'), { status: 400 });
     }
     if (bundle.scripts.length > MAX_IMPORT_SCRIPTS) throw Object.assign(new Error(`The backup has more than ${MAX_IMPORT_SCRIPTS} scripts.`), { status: 400 });
     const existing = new Map(this._records().map((r) => [r.id, r]));

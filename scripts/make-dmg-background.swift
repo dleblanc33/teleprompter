@@ -37,7 +37,7 @@ func text(_ s: String, _ x: CGFloat, _ y: CGFloat, size: CGFloat, weight: NSFont
 // Coordinates are bottom-up. The two icons are centered 185 from the top, at x = 190 and 570, and the help page
 // icon at (190, 360) (see package-dmg.sh). Its name is short and it sits high enough that even a name
 // wrapped onto two lines stays clear of the box at the bottom.
-text("Install ScreenCue Prompter", 0, H - 66, size: 32, weight: .bold, color: ink, center: true)
+text("Install Teleprompter", 0, H - 66, size: 32, weight: .bold, color: ink, center: true)
 text("1. Drag the app onto the Applications folder", 0, H - 100, size: 18, weight: .semibold, color: ink, center: true)
 
 // arrow between the two icons

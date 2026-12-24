@@ -15,7 +15,7 @@ func art(_ rect: NSRect) {
   let s = rect.width
   func P(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: rect.minX + x * s, y: rect.minY + y * s) }
 
-  // background: ScreenCue's deep purple, a touch lighter at the top
+  // background: deep purple, a touch lighter at the top
   NSGradient(starting: rgb(0x6a2bcb), ending: rgb(0x4f1ca3))!.draw(in: rect, angle: -90)
 
   // three lines of "script": the middle one (white, heavier) is the line being read. Measured from the top.

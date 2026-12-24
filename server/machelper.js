@@ -1,11 +1,11 @@
-// Starts and stops the Solo Mode's native window ("ScreenCue Solo Mode.app", built by scripts/build-helper.sh
+// Starts and stops the Solo Mode's native window ("Teleprompter Solo Mode.app", built by scripts/build-helper.sh
 // from native/MacPrompter.swift). The window is borderless, sits top and center under the camera and stays on top of
 // every app; it shows /macprompter?room=CODE from this server.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
-export const HELPER_NAME = 'ScreenCue Solo Mode';
+export const HELPER_NAME = 'Teleprompter Solo Mode';
 
 /** Where the helper's program is (inside its .app, in the "helper" folder next to the server). */
 export function helperExecutable(root) {

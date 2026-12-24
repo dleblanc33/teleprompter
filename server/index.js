@@ -231,7 +231,7 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
         if (u.pathname === '/api/search' && req.method === 'GET') return json(200, library.search(u.searchParams.get('q')));
         if (u.pathname === '/api/export' && req.method === 'GET') {
           const day = new Date().toISOString().slice(0, 10);
-          return json(200, library.exportAll(), { 'Content-Disposition': `attachment; filename="ScreenCue-Prompter-scripts-${day}.json"` });
+          return json(200, library.exportAll(), { 'Content-Disposition': `attachment; filename="Teleprompter-scripts-${day}.json"` });
         }
         if (u.pathname === '/api/import' && req.method === 'POST') return json(200, library.importBundle(await readJson(req, 40_000_000)));
         return json(405, { error: 'Method not allowed.' });
@@ -384,7 +384,7 @@ export function createApp({ publicUrls = () => ({}), library = null, dataDir = n
       const room = normalizeRoom(u.searchParams.get('room'));
       const start = room ? `/display?room=${room}` : '/display';
       const manifest = {
-        name: 'ScreenCue Prompter Display',
+        name: 'Teleprompter Display',
         short_name: 'Prompter',
         start_url: start,
         scope: '/',
@@ -514,7 +514,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     throw err;
   }
   const ips = lanAddresses();
-  console.log(`\nScreenCue Prompter server running (v${BUILD.version}${BUILD.commit ? ' ' + BUILD.commit : ''})\n`);
+  console.log(`\nTeleprompter server running (v${BUILD.version}${BUILD.commit ? ' ' + BUILD.commit : ''})\n`);
   console.log(`  Controller (this computer):  http://localhost:${s.port}/control`);
   for (const ip of ips) {
     if (s.httpsPort) console.log(`  Display (iPad, phone):      https://${ip}:${s.httpsPort}/display`);

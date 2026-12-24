@@ -100,7 +100,7 @@ window.fetch = async (input, init = {}) => {
     const method = init.method || 'GET';
     const out = await handle(method, u, init.body ? JSON.parse(init.body) : {});
     const day = new Date().toISOString().slice(0, 10);
-    return json(method === 'POST' && /scripts|folders/.test(u.pathname) ? 201 : 200, out, u.pathname === '/api/export' ? { 'Content-Disposition': `attachment; filename="ScreenCue-Prompter-scripts-${day}.json"` } : {});
+    return json(method === 'POST' && /scripts|folders/.test(u.pathname) ? 201 : 200, out, u.pathname === '/api/export' ? { 'Content-Disposition': `attachment; filename="Teleprompter-scripts-${day}.json"` } : {});
   } catch (e) {
     return json(e.status || 500, { error: e.message || 'Something went wrong.' });
   }

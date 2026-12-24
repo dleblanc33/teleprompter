@@ -1,4 +1,4 @@
-// The online version of ScreenCue Prompter, at lxblanc.com/teleprompter. Serves the pages, and connects a controller with
+// The online version of Teleprompter, at lxblanc.com/teleprompter. Serves the pages, and connects a controller with
 // its displays. Each room code is one Durable Object (room.js).
 import { ROOM_CODE } from './code.js';
 export { Room } from './room.js';
@@ -44,7 +44,7 @@ export default {
 /** Added to the Home Screen, the display opens in its own room with nothing to type. */
 function manifest(room) {
   return Response.json({
-    name: 'ScreenCue Prompter Display',
+    name: 'Teleprompter Display',
     short_name: 'Prompter',
     start_url: `${BASE}/display${ROOM_CODE.test(room) ? `?room=${room}` : ''}`,
     scope: `${BASE}/`,

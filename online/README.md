@@ -1,4 +1,4 @@
-# ScreenCue Prompter, online
+# Teleprompter, online
 
 The version at https://lxblanc.com/teleprompter, for using the prompter without installing anything. The Mac app is the main one; this page links to it.
 

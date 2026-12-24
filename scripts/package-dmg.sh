@@ -1,12 +1,12 @@
 #!/bin/bash
-# Builds dist/ScreenCue-Prompter-<version>-mac-arm64.dmg: a disk image with a self-contained ScreenCue Prompter.app
+# Builds dist/Teleprompter-<version>-mac-arm64.dmg: a disk image with a self-contained Teleprompter.app
 # (server, bundled Node and dependencies are inside the app) and an "Applications" shortcut to drag it to.
 # Usage: bash scripts/package-dmg.sh      (Apple Silicon Macs; needs Node/npm and Swift on this Mac)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION=$(node -p "require('./package.json').version")
-DMG="dist/ScreenCue-Prompter-$VERSION-mac-arm64.dmg"
-VOL="ScreenCue Prompter"
+DMG="dist/Teleprompter-$VERSION-mac-arm64.dmg"
+VOL="Teleprompter"
 WORK="$(mktemp -d)"
 MOUNT=""
 cleanup() { [ -n "$MOUNT" ] && hdiutil detach "$MOUNT" -quiet -force 2>/dev/null || true; rm -rf "$WORK"; }
@@ -20,7 +20,7 @@ if [ -e "/Volumes/$VOL" ]; then
 fi
 
 SRC="$WORK/src"
-APP="$SRC/ScreenCue Prompter.app"
+APP="$SRC/Teleprompter.app"
 mkdir -p "$SRC/.background"
 bash scripts/build-app.sh "$APP" >/dev/null
 
@@ -31,7 +31,7 @@ bash scripts/fetch-node.sh "$PAYLOAD/runtime/node"
 cp -R server shared public package.json package-lock.json "$PAYLOAD/"
 cp scripts/app-start.sh scripts/app-stop.sh "$PAYLOAD/scripts/"
 bash scripts/build-helper.sh "$PAYLOAD/helper" >/dev/null
-[ -x "$PAYLOAD/helper/ScreenCue Solo Mode.app/Contents/MacOS/ScreenCue Solo Mode" ] || { echo "The Solo Mode window was not built (is Swift installed?)"; exit 1; }
+[ -x "$PAYLOAD/helper/Teleprompter Solo Mode.app/Contents/MacOS/Teleprompter Solo Mode" ] || { echo "The Solo Mode window was not built (is Swift installed?)"; exit 1; }
 (cd "$PAYLOAD" && npm ci --omit=dev --silent)
 COMMIT=$(git describe --always --dirty 2>/dev/null || echo "")
 printf '{"commit":"%s","built":"%s"}\n' "$COMMIT" "$(date +%Y-%m-%d)" > "$PAYLOAD/build.json"
@@ -65,7 +65,7 @@ tell application "Finder"
     set icon size of opts to 128
     set text size of opts to 13
     set background picture of opts to file ".background:background.png"
-    set position of item "ScreenCue Prompter.app" of container window to {190, 185}
+    set position of item "Teleprompter.app" of container window to {190, 185}
     set position of item "Applications" of container window to {570, 185}
     set position of item "macOS blocked it.html" of container window to {190, 360}
     update without registering applications
@@ -84,6 +84,6 @@ hdiutil detach "$MOUNT" -quiet
 MOUNT=""
 rm -f "$DMG"
 hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -o "$DMG" -quiet
-# a copy with a fixed name, so ".../releases/latest/download/ScreenCue-Prompter.dmg" always points at the newest
-cp "$DMG" "dist/ScreenCue-Prompter.dmg"
-ls -lh "$DMG" "dist/ScreenCue-Prompter.dmg"
+# a copy with a fixed name, so ".../releases/latest/download/Teleprompter.dmg" always points at the newest
+cp "$DMG" "dist/Teleprompter.dmg"
+ls -lh "$DMG" "dist/Teleprompter.dmg"
